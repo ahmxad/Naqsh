@@ -1,6 +1,6 @@
 # PLAN.md — Naqsh Implementation Plan
 
-Status: **Phases 1–3 done. Next: Phase 4 — Historical Connections Engine** (start only after the owner says go).
+Status: **Phases 1–4 done. Next: Phase 5 — Public Blog UI & Accessibility** (start only after the owner says go).
 
 ## Progress
 
@@ -8,8 +8,8 @@ Status: **Phases 1–3 done. Next: Phase 4 — Historical Connections Engine** (
 - [x] Phase 1 — Environment setup, testing architecture & CI
 - [x] Phase 2 — Design tokens & foundation
 - [x] Phase 3 — Data layer, citations & nested taxonomy
-- [ ] Phase 4 — Historical connections engine ← **next**
-- [ ] Phase 5 — Public blog UI & accessibility
+- [x] Phase 4 — Historical connections engine
+- [ ] Phase 5 — Public blog UI & accessibility ← **next**
 - [ ] Phase 6 — Admin dashboard
 - [ ] Phase 7 — Admin authentication & anonymous likes
 - [ ] Phase 8 — Testing, security & optimization
@@ -301,16 +301,17 @@ Items moved out of a finished phase appear unticked in the phase that now owns t
 - **Acceptance:** unit tests for all domain logic; integration tests prove unlimited nesting, rejected cycles, no silent orphans, and no drafts in public queries.
 
 ### Phase 4 — Historical Connections Engine
-- [ ] **Phase 4 complete**
+- [x] **Phase 4 complete** (2026-12-21)
 - **Objectives:** typed, stored-once, bidirectional relationships.
 - **Tasks:**
-  - [ ] Schema + migration: `relation_types` (key, label, inverse label, symmetric) and `relations` (unique, no self-links, cascade with posts)
-  - [ ] Seed relation types: related event, predecessor ↔ consequence, related person, related civilization, contrasting account
-  - [ ] Domain: normalize symmetric pairs so A–B is stored once regardless of direction
-  - [ ] Admin queries: connect, disconnect, change type
-  - [ ] Public queries: outgoing + incoming connections with correct labels, published posts only (add draft-isolation probes)
-  - [ ] Grouped "connections" view model per post
-  - [ ] Tests for every acceptance criterion below
+  - [x] Schema + migration: `relation_types` (key, label, inverse label, symmetric) and `relations` (unique, no self-links, cascade with posts)
+  - [x] Seed relation types: related event, predecessor ↔ consequence, related person, related civilization, contrasting account
+  - [x] Domain: normalize symmetric pairs so A–B is stored once regardless of direction
+  - [x] Admin queries: connect, disconnect, change type
+  - [x] Public queries: outgoing + incoming connections with correct labels, published posts only (add draft-isolation probes)
+  - [x] Grouped "connections" view model per post
+  - [x] Tests for every acceptance criterion below
+- **Notes:** a relation (from → to) reads "to is from's <label>"; the `to` post shows `from` with the inverse label. Built-in kinds ship as a data migration (`0002_seed_relation_types.sql`), so they exist in production; new kinds are rows (`createRelationType`). Symmetric kinds must have equal labels (CHECK + domain error). Normalization is enforced in the domain layer, not by a trigger: admin queries are the only writer. An asymmetric pair can still be entered both ways (A predecessor B *and* B predecessor A) — not rejected yet.
 - **Deliverables:** `src/domain/connections.ts` + connection queries.
 - **Depends on:** Phase 3.
 - **Acceptance:** A→B predecessor shows on B as consequence; symmetric A–B stored once regardless of direction; duplicates rejected; self-links rejected; deleting a post removes its relations; adding a relation type needs no migration; connections to drafts never appear publicly.

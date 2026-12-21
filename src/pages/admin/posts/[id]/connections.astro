@@ -1,0 +1,124 @@
+---
+import { env } from 'cloudflare:workers';
+import { z } from 'zod';
+import AdminLayout from '../../../../layouts/AdminLayout.astro';
+import PostTabs from '../../../../components/admin/PostTabs.astro';
+import { adminRoutes } from '../../../../config/routes';
+import { createDb } from '../../../../db/client';
+import { getPost, listPosts } from '../../../../db/queries/admin/posts';
+import { changeRelationType, connectPosts, disconnectPosts, listConnections, listRelationTypes } from '../../../../db/queries/admin/connections';
+import { DomainError } from '../../../../domain/errors';
+import { action, handlePost, id } from '../../../../server/forms';
+import { changeTypeSchema, connectSchema, disconnectSchema } from '../../../../server/schemas/connections';
+
+export const prerender = false;
+
+const postId = id.safeParse(Astro.params.id);
+const db = createDb(env.DB);
+const found = postId.success ? await getPost(db, postId.data) : null;
+if (!found) return new Response('Post not found', { status: 404 });
+const { post } = found;
+const connections = await listConnections(db, post.id);
+
+/** Edits go through this post: a relation id from another post's page is refused. */
+const own = (relationId: number) => {
+  if (!connections.some((c) => c.relationId === relationId)) throw new DomainError('not_found', 'That connection does not belong to this post.');
+  return relationId;
+};
+const result = await handlePost(Astro.request, Astro.url, {
+  connect: action(connectSchema, 'Connected.', async ({ toPostId, typeId, note }) => void (await connectPosts(db, { fromPostId: post.id, toPostId, typeId, note }))),
+  changeType: action(changeTypeSchema, 'Connection kind changed.', async ({ relationId, typeId }) => void (await changeRelationType(db, own(relationId), typeId))),
+  disconnect: action(disconnectSchema, 'Disconnected.', ({ relationId }) => disconnectPosts(db, own(relationId))),
+});
+if (result instanceof Response) return result;
+if (result) Astro.response.status = 422;
+
+const q = z.string().trim().max(200).catch('').parse(Astro.url.searchParams.get('q') ?? '');
+const [types, matches] = await Promise.all([listRelationTypes(db), q ? listPosts(db, { q }) : Promise.resolve([])]);
+const candidates = matches.filter((p) => p.id !== post.id);
+---
+<AdminLayout title={`Connections: ${post.title}`} formError={result}>
+  <PostTabs post={post} />
+
+  <section aria-labelledby="current-heading">
+    <h2 id="current-heading">Connections ({connections.length})</h2>
+    <p class="muted">Each connection is stored once and shown on both posts; the other post sees it with the inverse label. Readers only see connections between published posts.</p>
+    {connections.length === 0 && <p class="muted">No connections yet.</p>}
+    <ul class="list">
+      {connections.map((c) => (
+        <li>
+          <p>
+            <a href={adminRoutes.post(c.post.id)} lang={c.post.lang} dir="auto">{c.post.title}</a>
+            {c.post.status === 'draft' && <span class="muted"> (draft)</span>}
+            is this post's <strong>{c.label}</strong>
+            {c.direction === 'incoming' && <span class="muted"> · added from the other post</span>}
+          </p>
+          {c.note && <p class="muted">{c.note}</p>}
+          <div class="row">
+            <form method="post" class="row">
+              <input type="hidden" name="relationId" value={c.relationId} />
+              <div>
+                <label for={`type-${c.relationId}`}>Kind</label>
+                <select id={`type-${c.relationId}`} name="typeId">
+                  {types.map((t) => <option value={t.id} selected={t.id === c.typeId}>{c.direction === 'outgoing' ? t.label : t.inverseLabel}</option>)}
+                </select>
+              </div>
+              <button name="intent" value="changeType" class="shrink secondary">Change kind</button>
+            </form>
+            <form method="post" class="shrink">
+              <input type="hidden" name="relationId" value={c.relationId} />
+              <button name="intent" value="disconnect" class="danger" aria-label={`Disconnect ${c.post.title}`}>Disconnect</button>
+            </form>
+          </div>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section aria-labelledby="add-heading">
+    <h2 id="add-heading">Add a connection</h2>
+    <form method="get" class="row" role="search" aria-label="Find a post to connect">
+      <div>
+        <label for="q">Find a post by title</label>
+        <input id="q" name="q" type="search" value={q} />
+      </div>
+      <button class="shrink secondary">Search</button>
+    </form>
+    {q && candidates.length === 0 && <p class="muted">No other post matches “{q}”.</p>}
+    <ul class="list">
+      {candidates.map((p) => (
+        <li>
+          <form method="post" class="row">
+            <input type="hidden" name="toPostId" value={p.id} />
+            <p class="match"><span lang={p.lang} dir="auto">{p.title}</span>{p.status === 'draft' && <span class="muted"> (draft)</span>} is this post's…</p>
+            <div>
+              <label for={`new-type-${p.id}`}>Kind</label>
+              <select id={`new-type-${p.id}`} name="typeId">{types.map((t) => <option value={t.id}>{t.label}</option>)}</select>
+            </div>
+            <div>
+              <label for={`new-note-${p.id}`}>Note <span class="hint">Optional, shown to readers.</span></label>
+              <input id={`new-note-${p.id}`} name="note" maxlength="500" />
+            </div>
+            <button name="intent" value="connect" class="shrink" aria-label={`Connect ${p.title}`}>Connect</button>
+          </form>
+        </li>
+      ))}
+    </ul>
+  </section>
+</AdminLayout>
+
+<style>
+  .list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .list > li {
+    padding-block: var(--space-3);
+    border-block-end: var(--border-width) solid var(--color-border);
+  }
+  .match {
+    margin: 0;
+    align-self: center;
+  }
+</style>

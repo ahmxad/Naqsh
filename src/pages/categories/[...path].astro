@@ -1,0 +1,102 @@
+---
+import { env } from 'cloudflare:workers';
+import type { GetStaticPaths } from 'astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ArticleCard from '../../components/public/ArticleCard.astro';
+import Breadcrumbs from '../../components/public/Breadcrumbs.astro';
+import { copy } from '../../config/site.config';
+import { routes } from '../../config/routes';
+import { createDb } from '../../db/client';
+import { listCategories, listPublishedPostsInCategory } from '../../db/queries/public';
+import { breadcrumb, buildTree } from '../../domain/category-tree';
+
+export const getStaticPaths = (async () => {
+  const rows = await listCategories(createDb(env.DB));
+  return rows.map((category) => {
+    const trail = breadcrumb(rows, category.id);
+    // Direct children only; buildTree returns them as sorted roots.
+    const children = buildTree(rows.filter((r) => r.parentId === category.id));
+    return {
+      params: { path: trail.map((t) => t.slug).join('/') },
+      props: { category, trail, children: children.map((c) => ({ name: c.name, slugPath: [...trail.map((t) => t.slug), c.slug] })) },
+    };
+  });
+}) satisfies GetStaticPaths;
+
+const { category, trail, children } = Astro.props;
+const posts = await listPublishedPostsInCategory(createDb(env.DB), category.id);
+const crumbs = [
+  { label: copy.categories, href: routes.categories() },
+  ...trail.map((t, i) => ({ label: t.name, href: routes.category(trail.slice(0, i + 1).map((x) => x.slug)) })),
+];
+---
+<BaseLayout title={category.name} description={category.description ?? undefined}>
+  <Breadcrumbs items={crumbs} />
+  <h1>{category.name}</h1>
+  {category.description && <p class="description">{category.description}</p>}
+
+  {children.length > 0 && (
+    <nav class="narrow" aria-labelledby="narrow-heading">
+      <h2 id="narrow-heading">{copy.subcategories}</h2>
+      <ul>
+        {children.map((c) => <li><a href={routes.category(c.slugPath)}>{c.name}</a></li>)}
+      </ul>
+    </nav>
+  )}
+
+  {posts.length === 0 ? (
+    <p>{copy.noArticles}</p>
+  ) : (
+    <ul class="cards">
+      {posts.map((post) => <li><ArticleCard post={post} /></li>)}
+    </ul>
+  )}
+</BaseLayout>
+
+<style>
+  .description {
+    max-width: var(--measure);
+    color: var(--color-text-muted);
+  }
+  .narrow {
+    margin-block: var(--space-5);
+  }
+  .narrow h2 {
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+    margin-block-end: var(--space-2);
+  }
+  .narrow ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .narrow a {
+    display: inline-block;
+    padding: var(--space-1) var(--space-3);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    text-decoration: none;
+    transition: border-color var(--duration-fast) var(--easing-standard);
+  }
+  .narrow a:hover {
+    border-color: var(--color-accent);
+  }
+  .cards {
+    display: grid;
+    gap: var(--space-5);
+    max-width: var(--measure);
+    margin: var(--space-5) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+</style>

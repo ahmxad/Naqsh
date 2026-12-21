@@ -1,0 +1,60 @@
+---
+import { routes } from '../../config/routes';
+import { copy } from '../../config/site.config';
+import type { CategoryTree } from '../../domain/category-tree';
+
+type Node = CategoryTree<{ id: number; parentId: number | null; slug: string; name: string; sortOrder: number }>;
+
+interface Props {
+  nodes: Node[];
+  /** Slug path of the parent, for building child URLs. */
+  parentPath?: string[];
+}
+
+const { nodes, parentPath = [] } = Astro.props;
+---
+<ul class="tree">
+  {nodes.map((node) => {
+    const path = [...parentPath, node.slug];
+    return (
+      <li>
+        {node.children.length === 0 ? (
+          <a href={routes.category(path)}>{node.name}</a>
+        ) : (
+          // A link inside <summary> is nested interactive content, so the toggle and the link are separate.
+          <details open>
+            <summary>{node.name}</summary>
+            <a class="all" href={routes.category(path)}>{copy.allInCategory(node.name)}</a>
+            <Astro.self nodes={node.children} parentPath={path} />
+          </details>
+        )}
+      </li>
+    );
+  })}
+</ul>
+
+<style>
+  .tree {
+    margin: 0;
+    padding-inline-start: var(--space-5);
+    list-style: none;
+  }
+  li {
+    margin-block: var(--space-2);
+  }
+  summary {
+    cursor: pointer;
+    font-weight: var(--weight-semibold);
+    width: fit-content;
+  }
+  summary::marker {
+    color: var(--color-text-muted);
+  }
+  .all {
+    display: inline-block;
+    margin-block: var(--space-1);
+    margin-inline-start: var(--space-5);
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+  }
+</style>

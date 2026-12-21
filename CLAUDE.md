@@ -163,12 +163,25 @@ Accessibility (WCAG 2.2 AA):
 
 ## 10. Testing & verification
 
-- `src/domain/` logic: unit tests (Vitest) written alongside the code — slugify, category tree/breadcrumbs, cycle prevention, relation normalization/backlinks, citation numbering, like-hash.
-- `src/db/queries/`: integration tests against a local D1 via Wrangler/Miniflare.
-- Auth & authorization: tests that every admin route rejects unauthenticated requests, and that drafts are never returned by public queries.
-- E2E (Playwright): read an article, follow a footnote and back, follow a connection, browse the category tree, like a post; admin create → publish → appears publicly.
-- Accessibility: axe run on every public template in E2E; zero violations.
-- A phase is "done" only when `npm run check` (types + lint + unit + integration) passes and its acceptance criteria in PLAN.md are met. Report failures honestly with output.
+Full strategy, CI rules and the category → phase roadmap: `PLAN.md` → "Testing strategy".
+
+```
+tests/
+├─ helpers/        # shared test utilities (e.g. createTestD1 → fresh in-memory Miniflare D1)
+├─ unit/           # pure logic and config contracts
+├─ integration/    # real D1 (Miniflare/workerd), never a remote database
+├─ privacy/        # secrets/local state never tracked; later: draft isolation
+├─ build/          # checks on .cloudflare/output after `npm run build`
+└─ e2e/, visual/   # Playwright (from Phase 5)
+```
+
+Commands: `npm run check` (types) · `npm test` (unit + db + privacy) · `npm run test:build` (after build) · `npm run verify` (everything, CI order).
+
+- New logic ships with tests in the same commit. Each test file creates its own D1 via `createTestD1()`; no shared state.
+- Tests must be able to fail: when adding a guard, break the code once locally and watch the test go red.
+- CI (`.github/workflows/ci.yml`) must stay green on `main`. It uses no secrets; never add `pull_request_target`.
+- Expensive suites (cross-browser, visual, Lighthouse) run nightly, on `main`, or with PR label `full-tests`, not on every push.
+- A phase is "done" only when `npm run verify` passes locally and CI is green. Report failures honestly with output.
 
 ## 11. Workflow rules for Claude
 

@@ -163,17 +163,84 @@ Recommendation: start with **repo-based media** (zero risk to the $0 rule); swit
 
 ---
 
+## Testing strategy
+
+### Layers and where they run
+
+| Layer | Tool (all free, no card) | Location | Runs |
+|---|---|---|---|
+| Types | `astro check` (TypeScript) | — | every push/PR |
+| Unit | Vitest | `tests/unit/` | every push/PR |
+| D1 integration | Vitest + Miniflare (local in-memory D1 on real workerd) | `tests/integration/` | every push/PR |
+| Privacy / hygiene | Vitest + git | `tests/privacy/` | every push/PR |
+| Build output | Vitest over `.cloudflare/output/` | `tests/build/` | every push/PR |
+| Dependency audit | `npm audit --omit=dev --audit-level=high` | CI step | every push/PR |
+| E2E + accessibility | Playwright (Chromium) + @axe-core/playwright | `tests/e2e/` | every PR + main (from Phase 5) |
+| Cross-browser / responsive | Playwright Firefox + WebKit + mobile viewports | `tests/e2e/` | nightly, main, PR label `full-tests` |
+| Visual regression | Playwright `toHaveScreenshot` (baselines in repo, Linux only) | `tests/visual/` | nightly, main, PR label `full-tests` |
+| Performance | Lighthouse CI (`@lhci/cli`, local filesystem reports) + JS-size budget test | `tests/build/`, `lighthouserc` | nightly, main, label `full-tests`; JS budget every push |
+| Static security analysis | GitHub CodeQL + dependency review (free for public repos) | workflow | PR + weekly |
+| External links | link checker over built HTML | workflow | weekly |
+| Deployment smoke | Playwright against the live URL, no secrets | workflow | after each production deploy |
+
+Commands (local = CI):
+
+- `npm run check` — type check
+- `npm test` — unit + D1 integration + privacy (`test:unit`, `test:db`, `test:privacy` run one layer)
+- `npm run build && npm run test:build` — build, then check the artifact
+- `npm run verify` — everything above, in CI order
+
+### CI security rules
+
+- Workflows trigger on `push` (main) and `pull_request` only. **Never `pull_request_target`**, so fork PRs run with a read-only token and no secrets.
+- Test workflows need **no secrets**: the database is a fresh in-memory Miniflare D1 per test file. Production credentials only ever live in the (Phase 9) deploy workflow, behind a protected GitHub Environment that runs on `main` only.
+- `permissions: contents: read` by default; checkout with `persist-credentials: false`.
+- Third-party actions are pinned to full commit SHAs (tag in a comment); Dependabot proposes weekly updates as reviewable PRs.
+- Failing types, tests, build, build-output checks, budgets or high/critical audit findings fail the job.
+
+### Branch protection (GitHub repo settings → Rules → Rulesets, free for public repos)
+
+Recommended ruleset on `main`, to be applied by the owner (or by Claude with explicit approval):
+
+1. Block force pushes and deletion (matches CLAUDE.md §9). Safe to apply now.
+2. Require status check **`verify`** (job in `CI`) to pass. Note: required checks also block direct pushes, so either move to short PR-based changes, or add the owner as a bypass actor and rely on CI on every push. Decide before enabling.
+3. Later (Phase 5+): also require the E2E job.
+
+### Testing roadmap — categories by phase
+
+| Category | Introduced | What it proves |
+|---|---|---|
+| Unit | **1** (config contract) → 3, 4 | Pure domain logic: slugs, category tree, cycle checks, footnote numbering, relation normalization |
+| Integration | **1** (D1 capabilities) → 3, 4, 7 | Real D1 behaviour: FKs, recursive CTEs, unique/check constraints, atomic batches; then query modules |
+| Database migration & integrity | 3 | Fresh DB = all migrations applied in order; schema has no drift from `schema.ts`; FK/unique/check constraints present; seed loads |
+| Content integrity | 3 → 5 | Every citation points at a source; footnote refs ↔ notes ↔ back-links match; bibliography split primary/secondary; relations have both ends and valid types |
+| Unicode / RTL / Markdown | **1** (D1 round-trip) → 3, 5 | Arabic/diacritics/combining marks survive DB, slugs and Markdown; `dir`/`lang` set correctly; bidi-safe rendering |
+| Privacy | **1** (repo hygiene, build leaks) → 3, 5, 7 | Secrets never tracked or bundled; a canary draft never appears in any query, HTML, sitemap, RSS or API response |
+| Performance & build | **1** (build checks, JS budget) → 2, 5, 8 | Build succeeds; JS/CSS/font budgets; Lighthouse thresholds (CLAUDE.md §7) |
+| SEO & metadata | **1** (basics) → 5 | title, description, canonical, OG, `lang`; valid sitemap, robots, RSS; one `h1` |
+| Accessibility (WCAG 2.2 AA) | 2 → 5, 6 | axe zero violations per template; keyboard paths; focus visible; reduced-motion honoured |
+| Internal link integrity | 5 | Every internal `href`/`src` in the build resolves; footnote anchors exist; no orphaned category pages |
+| E2E | 5 → 6, 7 | Reader journeys; admin create → publish → visible |
+| Responsive / cross-browser | 5 | Chromium, Firefox, WebKit; phone/tablet/desktop viewports |
+| Visual regression | 5 | Screenshot baselines of key templates, incl. RTL and per-post presentation overrides |
+| Security | **1** (audit gate) → 7, 8 | Authz matrix (every admin route rejects anonymous), session expiry/forgery, CSRF origin check, CSP/headers, input validation, sanitizer, CodeQL |
+| Rate limiting / abuse | 7 | Duplicate likes ignored; per-IP limit; Turnstile failure rejected; login lockout |
+| Backup & recovery | 8 | Export local D1 → restore into a fresh DB → row counts and checksums match |
+| Deployment smoke | 9 | Live site: home, an article, sitemap, like endpoint reachable; `/admin` requires login; no draft canary |
+
+---
+
 ## Phases
 
 Each phase ends with: all checks green, acceptance criteria met, commits pushed, and a stop for owner review.
 
 ### Phase 1 — Environment Setup & Final Architecture
-- **Status:** done 2026-12-21. Notes: build output is `.cloudflare/output/` (not `dist/`); local D1 state is `.cloudflare/state/`, so Phase 3 must point Wrangler's local migrations at the same state; `npm audit` shows 5 moderate advisories in Astro's build-time `svgo`/`css-what` chain with no non-breaking fix yet — recheck in Phase 8.
+- **Status:** done 2026-12-21, including the testing architecture and CI (see Testing strategy). Notes: build output is `.cloudflare/output/` (not `dist/`); local D1 state is `.cloudflare/state/`, so Phase 3 must point Wrangler's local migrations at the same state; `npm audit` shows 5 moderate advisories in Astro's build-time `svgo`/`css-what` chain with no non-breaking fix yet — recheck in Phase 8.
 - **Objectives:** working skeleton with the decided stack; no features.
 - **Tasks:** confirm ADR decisions; re-verify versions; minimal Astro project, add adapter, Wrangler, TypeScript strict, Vitest; `cloudflare.config.ts` with D1 binding; `.gitignore` (`.dev.vars`, `.wrangler`, `dist`); `npm run check` script; local D1 database (remote one created in Phase 9, needs the owner's `wrangler login`); README dev instructions.
 - **Deliverables:** `npm run dev` serves a placeholder page locally on the Cloudflare runtime; `npm run check` passes.
 - **Depends on:** Phase 0 approval + answers to decisions.
-- **Acceptance:** fresh clone → `npm ci && npm run check && npm run build` succeeds; no secrets in repo.
+- **Acceptance:** fresh clone → `npm ci && npm run verify` succeeds; CI green on GitHub; no secrets in repo.
 - **Commits:** `chore(init): scaffold astro project with cloudflare adapter`, `chore(tooling): add typescript strict, vitest and check script`, `chore(db): configure d1 binding`, `docs(readme): add local development guide`.
 
 ### Phase 2 — Design Tokens & Foundation
@@ -227,7 +294,7 @@ Each phase ends with: all checks green, acceptance criteria met, commits pushed,
 ### Phase 8 — Testing, Security & Optimization
 - **Objectives:** harden before launch.
 - **Tasks:** full E2E suite + axe; security review (authz matrix, input validation, CSP, sanitizer, dependency audit); performance pass (fonts, images, critical CSS, JS budget); D1 query/index review; free-tier usage estimate; backup/export script (D1 export to SQL committed or downloaded); document security assumptions & limitations.
-- **Deliverables:** green CI-equivalent `npm run check:all`; `docs/security.md`; `docs/operations.md`.
+- **Deliverables:** `npm run verify` and all CI workflows green; `docs/security.md`; `docs/operations.md`.
 - **Depends on:** Phases 1–7.
 - **Acceptance:** all budgets met; zero axe violations; `npm audit` no high/critical; restore-from-export tested.
 - **Commits:** `test(e2e): add reader and admin journeys`, `fix(security): …` (as needed), `perf(...)`, `docs(security): document security model`, `chore(ops): add d1 export script`.

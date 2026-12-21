@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { site } from '../../src/config/site.config';
+import { routes } from '../../src/config/routes';
 
 const out = '.cloudflare/output/v1/workers/default';
 const assets = join(out, 'assets');
@@ -50,6 +52,41 @@ describe('production build', () => {
   it('stays within the client JavaScript budget (≤ 15 KB gzipped total, CLAUDE.md §7)', () => {
     const gz = files.filter((f) => f.endsWith('.js')).reduce((n, f) => n + gzipSync(readFileSync(f)).length, 0);
     expect(gz).toBeLessThanOrEqual(15 * 1024);
+  });
+
+  it('home page uses the site config and a working skip link', () => {
+    const html = readFileSync(join(assets, 'index.html'), 'utf8');
+    expect(html).toContain(`<html lang="${site.lang}" dir="${site.dir}"`);
+    expect(html).toContain(`<meta name="description" content="${site.description}"`);
+    // The skip link is the first link in <body> and its target exists.
+    const body = html.slice(html.indexOf('<body'));
+    expect(body.match(/<a [^>]*>/)?.[0]).toMatch(/href="#main"/);
+    expect(html).toMatch(/<main[^>]*\bid="main"/);
+  });
+
+  it('makes no third-party requests (fonts and assets are self-hosted)', () => {
+    for (const f of files.filter((f) => /\.(html|css)$/.test(f))) {
+      const text = readFileSync(f, 'utf8');
+      expect(text, f).not.toMatch(/(?:src|href)="(?:https?:)?\/\/|url\(\s*['"]?(?:https?:)?\/\//);
+    }
+  });
+
+  it('ships self-hosted woff2 fonts within budget (≤ 120 KB each)', () => {
+    const fonts = files.filter((f) => /\.(woff2?|ttf|otf)$/.test(f));
+    expect(fonts.length).toBeGreaterThan(0);
+    for (const f of fonts) {
+      expect(f).toMatch(/\.woff2$/);
+      expect(statSync(f).size, f).toBeLessThanOrEqual(120 * 1024);
+    }
+  });
+
+  it('stays within the CSS budget (≤ 20 KB gzipped total)', () => {
+    const gz = files.filter((f) => f.endsWith('.css')).reduce((n, f) => n + gzipSync(readFileSync(f)).length, 0);
+    expect(gz).toBeLessThanOrEqual(20 * 1024);
+  });
+
+  it('does not ship the dev-only style guide', () => {
+    expect(files.some((f) => f.includes(routes.styleGuide().slice(1)))).toBe(false);
   });
 
   it('serves hashed assets with immutable caching', () => {

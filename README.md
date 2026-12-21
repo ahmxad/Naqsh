@@ -15,6 +15,8 @@ npm run build:seed  # the same, from a fresh seeded copy in .cloudflare/seed-sta
 npm run preview   # serve the production build locally
 npm run test:build  # check the build output (after npm run build:seed)
 npm run test:e2e  # accessibility/E2E in Chromium (after build:seed; first run: npx playwright install --no-shell chromium)
+npm run test:visual  # screenshot comparison (Linux baselines, generated in CI — see .github/workflows/full-tests.yml)
+npm run test:lighthouse  # Lighthouse budgets from CLAUDE.md §7 (after build:seed; set CHROME_PATH if Chrome isn't installed)
 npm run verify    # everything CI runs, in order
 ```
 

@@ -1,17 +1,30 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const port = 4321;
+// Not 4321: that is `astro dev`'s port, and reuseExistingServer would then test the dev server instead of the build.
+const port = 4322;
 const isCI = !!process.env.CI;
 
-// Runs against the production build (`npm run build` first). Cross-browser projects join in Phase 5.
+// channel 'chromium' = full Chromium in new headless mode, so the separate headless-shell download isn't needed.
+const chromium = { ...devices['Desktop Chrome'], channel: 'chromium' };
+
+// Runs against the production build (`npm run build:seed` first).
+// `npm run test:e2e` runs Chromium only; the nightly workflow runs the other projects (PLAN.md → Testing strategy).
 export default defineConfig({
   testDir: 'tests/e2e',
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,
   reporter: isCI ? [['github'], ['list']] : 'list',
   use: { baseURL: `http://127.0.0.1:${port}`, trace: 'retain-on-failure' },
-  // channel 'chromium' = full Chromium in new headless mode, so the separate headless-shell download isn't needed.
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], channel: 'chromium' } }],
+  expect: { toHaveScreenshot: { animations: 'disabled', maxDiffPixelRatio: 0.001 } },
+  projects: [
+    { name: 'chromium', use: chromium },
+    { name: 'firefox', use: devices['Desktop Firefox'] },
+    { name: 'webkit', use: devices['Desktop Safari'] },
+    { name: 'mobile-chromium', use: { ...devices['Pixel 7'], channel: 'chromium' } },
+    { name: 'mobile-webkit', use: devices['iPhone 15'] },
+    // Baselines are Linux-only and generated in CI (nightly workflow, update-snapshots input).
+    { name: 'visual', testDir: 'tests/visual', use: chromium },
+  ],
   webServer: {
     // --ignore-lock keeps `astro preview` in the foreground so Playwright owns and stops it.
     command: `npx astro preview --port ${port} --host 127.0.0.1 --ignore-lock`,

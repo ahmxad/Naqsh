@@ -18,3 +18,6 @@ dist/
 # test artifacts
 test-results/
 playwright-report/
+
+# Lighthouse CI reports
+.lighthouseci/

@@ -138,7 +138,7 @@ Performance budgets (public pages, mobile, Lighthouse):
 - Performance ≥ 95, Accessibility = 100, Best Practices ≥ 95, SEO ≥ 95.
 - JavaScript shipped on an article page: ≤ 15 KB gzipped total (like button + connection previews).
 - LCP < 2.0 s, CLS < 0.05 on throttled 4G.
-- Fonts: ≤ 2 families, self-hosted subset `woff2` via Astro's Fonts API, `font-display: swap` with metric-matched fallbacks; no preload unless Lighthouse shows a need.
+- Fonts: ≤ 2 families, self-hosted subset `woff2` via Astro's Fonts API, `font-display: swap` with metric-matched fallbacks; no preload unless Lighthouse shows a need (it did for the upright Source Serif faces: CLS on systems without Georgia).
 - Images: responsive `srcset`, modern formats, explicit width/height, lazy below the fold.
 
 Accessibility (WCAG 2.2 AA):
@@ -188,7 +188,7 @@ tests/
 └─ visual/         # screenshot baselines (from Phase 5)
 ```
 
-Commands: `npm run check` (types) · `npm test` (unit + db + privacy) · `npm run test:build` (after build) · `npm run test:e2e` (after build; needs `npx playwright install --no-shell chromium` once) · `npm run verify` (everything, CI order).
+Commands: `npm run check` (types) · `npm test` (unit + db + privacy) · `npm run build:seed` (build from a fresh seeded throwaway D1 — what the build/e2e suites expect) · `npm run test:build` · `npm run test:e2e` (Chromium; needs `npx playwright install --no-shell chromium` once) · `npm run test:visual` / `npm run test:lighthouse` (nightly workflow; visual baselines are generated in CI) · `npm run verify` (everything, CI order).
 
 - New logic ships with tests in the same commit. Each test file creates its own D1 via `createTestD1()`; no shared state.
 - Tests must be able to fail: when adding a guard, break the code once locally and watch the test go red.

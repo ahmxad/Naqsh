@@ -1,6 +1,6 @@
 # PLAN.md — Naqsh Implementation Plan
 
-Status: **Phases 1–4 done. Next: Phase 5 — Public Blog UI & Accessibility** (start only after the owner says go).
+Status: **Phases 1–5 done. Next: Phase 6 — Admin Dashboard** (start only after the owner says go).
 
 ## Progress
 
@@ -9,8 +9,8 @@ Status: **Phases 1–4 done. Next: Phase 5 — Public Blog UI & Accessibility** 
 - [x] Phase 2 — Design tokens & foundation
 - [x] Phase 3 — Data layer, citations & nested taxonomy
 - [x] Phase 4 — Historical connections engine
-- [ ] Phase 5 — Public blog UI & accessibility ← **next**
-- [ ] Phase 6 — Admin dashboard
+- [x] Phase 5 — Public blog UI & accessibility
+- [ ] Phase 6 — Admin dashboard ← **next**
 - [ ] Phase 7 — Admin authentication & anonymous likes
 - [ ] Phase 8 — Testing, security & optimization
 - [ ] Phase 9 — Deployment to Cloudflare Workers
@@ -318,23 +318,35 @@ Items moved out of a finished phase appear unticked in the phase that now owns t
 - **Commits:** `feat(connections): add relation types and normalized storage`, `feat(connections): derive backlinks with inverse labels`, `test(connections): cover symmetry, duplicates and cascades`.
 
 ### Phase 5 — Public Blog UI & Accessibility
-- [ ] **Phase 5 complete**
+- [x] **Phase 5 complete** (2026-12-21)
 - **Objectives:** the reader experience, fully static.
 - **Tasks:**
-  - [ ] Build-time data access: prerender from D1 (verify how the build reaches remote D1, ADR-004)
-  - [ ] Home page with latest articles
-  - [ ] Article page: editorial layout, published/updated dates
-  - [ ] Markdown rendering with inline citations, footnotes with back-links, bibliography split primary/secondary
-  - [ ] Fact vs interpretation markup and styling
-  - [ ] Connections panel with keyboard-accessible hover/focus previews
-  - [ ] Category index, collapsible tree, breadcrumbs, filtering
-  - [ ] RTL/Arabic article rendering (`lang`/`dir` per post)
-  - [ ] YouTube facade (`youtube-nocookie.com`, click to load)
-  - [ ] RSS, sitemap, Open Graph meta, 404 page
-  - [ ] Navigation items for the new pages; `features.ts` if a flag is needed
-  - [ ] Subtle micro-interactions honoring reduced motion
-  - [ ] Tests: axe on every template, internal link integrity, SEO/metadata, E2E reader journeys, Lighthouse budgets
-  - [ ] Nightly/label-triggered workflow: Firefox + WebKit + mobile viewports, visual regression
+  - [x] Build-time data access: prerender from D1 (verify how the build reaches remote D1, ADR-004)
+  - [x] Home page with latest articles
+  - [x] Article page: editorial layout, published/updated dates
+  - [x] Markdown rendering with inline citations, footnotes with back-links, bibliography split primary/secondary
+  - [x] Fact vs interpretation markup and styling
+  - [x] Connections panel with keyboard-accessible hover/focus previews
+  - [x] Category index, collapsible tree, breadcrumbs, filtering
+  - [x] RTL/Arabic article rendering (`lang`/`dir` per post)
+  - [x] YouTube facade (`youtube-nocookie.com`, click to load)
+  - [x] RSS, sitemap, Open Graph meta, 404 page
+  - [x] Navigation items for the new pages; `features.ts` if a flag is needed
+  - [x] Subtle micro-interactions honoring reduced motion
+  - [x] Tests: axe on every template, internal link integrity, SEO/metadata, E2E reader journeys, Lighthouse budgets
+  - [x] Nightly/label-triggered workflow: Firefox + WebKit + mobile viewports, visual regression
+- **Notes:**
+  - Build-time data: prerendering runs in workerd with the Worker's bindings, so pages read the *local* D1 (`.cloudflare/state`). `npm run build:seed` (verify, CI) builds from a throwaway seeded copy in `.cloudflare/seed-state` via `NAQSH_D1_STATE`, so tests never touch dev data. Production builds read the remote D1 with `remote: true` on the binding (Phase 9).
+  - Markdown: `marked` 18.4.2 (MIT, zero deps, pure JS — Astro 7's bundled Markdown is a native binary that can't run in workerd). Build-time only; 0 KB on public pages. Raw HTML is escaped and unsafe URLs dropped, so bodies need no separate HTML sanitizer.
+  - Body syntax: `[^key]` note references; `> [!fact]` / `> [!interpretation]` blocks (labelled, not colour-only); a YouTube URL alone on a line becomes a click-to-load `youtube-nocookie.com` facade (a plain link without JS).
+  - `posts.lang` (`en`|`ar`) drives `lang`/`dir` on article content; site chrome stays English. Migration `0003` was hand-rewritten from a table rebuild that would have cascade-deleted notes and relations on D1 (rule added to CLAUDE.md).
+  - Connection previews are CSS (hover/focus) with an `aria-describedby` description; a 0.5 KB script adds Escape-to-dismiss (WCAG 1.4.13).
+  - Category "filtering" = each category page lists its whole subtree, with chips to narrow to a subcategory. No About page (no content source yet).
+  - Unknown paths: static assets use `notFoundHandling: '404-page'`.
+  - Lighthouse showed CLS 0.23 from the late font swap on systems without Georgia, so the upright Source Serif faces are now preloaded. Result: perf 97–100, a11y 100, best practices 96, SEO 100, LCP < 1 s, CLS ≤ 0.003.
+  - Visual baselines are Linux/CI-generated: run the Full tests workflow with `update-snapshots`, download the artifact, commit it. Per-post presentation overrides get baselines when they exist (Phase 6).
+  - E2E moved to port 4322 so it can't silently reuse a running `astro dev` on 4321.
+  - No feature flag was needed, so `features.ts` still doesn't exist.
 - **Deliverables:** complete public site prerendered from seed data.
 - **Depends on:** Phases 2–4.
 - **Acceptance:** axe zero violations on every template; full keyboard walkthrough; Lighthouse budgets in CLAUDE.md §7 met; JS ≤ 15 KB gz per article; works with JS disabled (except likes/previews).
@@ -354,6 +366,8 @@ Items moved out of a finished phase appear unticked in the phase that now owns t
   - [ ] Connections UI: search post, pick type, connect/disconnect, view backlinks
   - [ ] Category tree manager: create, rename, move, reorder, delete with safety prompts
   - [ ] "Rebuild site" button + pending-changes indicator (Workers Builds deploy hook)
+  - [ ] `runWorkerFirst` for `/admin/*` and `/api/*` in `cloudflare.config.ts` (with `notFoundHandling: '404-page'` the assets layer answers unmatched paths)
+  - [ ] Admin note editor: warn when a body references a missing note (public pages render it as literal `[^key]`)
   - [ ] Tests: E2E create → cite → categorize → connect → publish → visible; keyboard access
 - **Deliverables:** `/admin` fully functional against local D1.
 - **Depends on:** Phases 3–5.
@@ -369,7 +383,7 @@ Items moved out of a finished phase appear unticked in the phase that now owns t
   - [ ] Login, sessions (rotation, idle + absolute expiry), logout, revoke-all
   - [ ] Login rate limit and lockout
   - [ ] Middleware guard + per-handler session checks; CSRF origin checks
-  - [ ] Security headers and CSP
+  - [ ] Security headers and CSP (`frame-src https://www.youtube-nocookie.com` for video facades)
   - [ ] Likes endpoint: Turnstile, salted voter hash, unique constraint, per-IP rate limit
   - [ ] Like button island (progressive enhancement, `aria-pressed`, live region)
   - [ ] Tests: authz matrix, expired/forged sessions, lockout, duplicate likes, rate limits, no raw IPs, no secrets in bundles
@@ -400,6 +414,8 @@ Items moved out of a finished phase appear unticked in the phase that now owns t
 - **Tasks:**
   - [ ] Owner: Cloudflare login (`cf`/`wrangler`), no card added
   - [ ] Create the remote D1 database; replace the placeholder `id` in `cloudflare.config.ts` (resets local data once)
+  - [ ] Production build reads the remote D1 (`remote: true` on the binding, read-only use at build time)
+  - [ ] Set `site.url` in `src/config/site.config.ts` (placeholder `https://naqsh.example` feeds canonical, RSS and sitemap URLs)
   - [ ] Apply remote migrations; set secrets
   - [ ] Connect the GitHub repo via Workers Builds; create the deploy hook
   - [ ] Production and preview environments (preview uses a separate D1 database)

@@ -39,6 +39,9 @@ jobs:
       - name: Type check
         run: npm run check
 
+      - name: Schema drift check (schema.ts matches committed migrations)
+        run: npm run db:drift
+
       - name: Unit, D1 integration and privacy tests
         run: npm test
 

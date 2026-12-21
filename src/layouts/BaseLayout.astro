@@ -44,8 +44,9 @@ const canonical = absoluteUrl(Astro.url.pathname, site.url);
     {modifiedTime && <meta property="article:modified_time" content={modifiedTime.toISOString()} />}
     <meta name="twitter:card" content="summary" />
     <meta name="color-scheme" content="light dark" />
-    <!-- No preload: font-display swap + Astro's metric-matched fallback keep text visible without layout shift. -->
-    <Font cssVariable="--font-source-serif" />
+    <!-- Preload the upright text face: where the metric-matched fallback (Georgia) is missing, e.g. Linux and
+         Android, the late swap rewrapped long titles (Lighthouse CLS 0.23). Italic and Arabic still load on demand. -->
+    <Font cssVariable="--font-source-serif" preload={[{ style: 'normal' }]} />
     <Font cssVariable="--font-naskh" />
   </head>
   <body>

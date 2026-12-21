@@ -5,11 +5,11 @@ export interface NavItem {
   href: string;
 }
 
-/**
- * Primary navigation, in display order. Items are added as their pages ship
- * (Phase 5: Articles, Categories, About). The header renders no <nav> while this is empty.
- */
-export const primaryNav: readonly NavItem[] = [];
+/** Primary navigation, in display order. The header renders no <nav> while this is empty. */
+export const primaryNav: readonly NavItem[] = [
+  { label: 'Articles', href: routes.articles() },
+  { label: 'Categories', href: routes.categories() },
+];
 
 /** Accessible name for the primary navigation landmark. */
 export const primaryNavLabel = 'Primary';

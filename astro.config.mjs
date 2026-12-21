@@ -2,6 +2,7 @@
 import { defineConfig, fontProviders } from 'astro/config';
 import cloudflare from '@astrojs/cloudflare';
 import { routes } from './src/config/routes';
+import { site } from './src/config/site.config';
 
 import serifRanges from '@fontsource-variable/source-serif-4/unicode.json' with { type: 'json' };
 
@@ -22,6 +23,7 @@ const serifVariants = serifSubsets.flatMap((subset) =>
 
 // Framework wiring only. Site values live in src/config/, visual values in src/styles/tokens.css (CLAUDE.md §5).
 export default defineConfig({
+  site: site.url,
   adapter: cloudflare({
     // Optimize images at build time (sharp) instead of the Cloudflare Images binding (ADR-005).
     imageService: 'compile',

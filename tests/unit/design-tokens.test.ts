@@ -16,6 +16,10 @@ const pairs: [fg: string, bg: string, min: number][] = [
   ['--color-accent-hover', '--color-bg', TEXT],
   ['--color-accent-hover', '--color-surface', TEXT],
   ['--color-on-accent', '--color-accent', TEXT],
+  ['--color-fact', '--color-bg', TEXT],
+  ['--color-fact', '--color-surface', TEXT],
+  ['--color-interpretation', '--color-bg', TEXT],
+  ['--color-interpretation', '--color-surface', TEXT],
   ['--color-focus', '--color-bg', UI],
   ['--color-focus', '--color-surface', UI],
 ];

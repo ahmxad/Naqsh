@@ -16,12 +16,28 @@ describe('site config', () => {
 });
 
 describe('routes', () => {
-  it.each(Object.entries(routes))('%s builds a root-relative path', (_name, build) => {
-    expect(build()).toMatch(/^\/[^/]?/);
+  const samples: { [K in keyof typeof routes]: Parameters<(typeof routes)[K]> } = {
+    home: [], articles: [], article: ['ابن-خلدون'], categories: [], category: [['history', 'islamic-world']],
+    rss: [], sitemap: [], robots: [], styleGuide: [],
+  };
+  const build = (name: keyof typeof routes) => (routes[name] as (...a: unknown[]) => string)(...samples[name]);
+
+  it.each(Object.keys(routes) as (keyof typeof routes)[])('%s builds a root-relative, URL-safe path', (name) => {
+    expect(build(name)).toMatch(/^\/(?!\/)[\x21-\x7e]*$/);
+  });
+
+  it('percent-encodes Unicode slugs', () => {
+    expect(routes.article('ابن-خلدون')).toBe(`/articles/${encodeURIComponent('ابن-خلدون')}/`);
+    expect(routes.category(['history', 'islamic-world'])).toBe('/categories/history/islamic-world/');
+  });
+
+  it('has an absolute https site URL without a path', () => {
+    expect(new URL(site.url).origin).toBe(site.url);
+    expect(site.url).toMatch(/^https:/);
   });
 
   it('navigation links only to declared routes', () => {
-    const known = new Set(Object.values(routes).map((r) => r()));
+    const known = new Set((Object.keys(routes) as (keyof typeof routes)[]).map(build));
     for (const item of primaryNav) expect(known).toContain(item.href);
   });
 });

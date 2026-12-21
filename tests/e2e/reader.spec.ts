@@ -115,7 +115,7 @@ test('Arabic articles render right-to-left', async ({ page }) => {
   const title = page.getByRole('heading', { level: 1 });
   await expect(title).toHaveText('ابن خلدون والمقدمة');
   expect(await title.evaluate((el) => getComputedStyle(el).direction)).toBe('rtl');
-  expect(await page.locator('.prose').evaluate((el) => [el.lang, getComputedStyle(el).direction])).toEqual(['ar', 'rtl']);
+  expect(await page.locator('.prose').evaluate((el) => [el.getAttribute('lang'), getComputedStyle(el).direction])).toEqual(['ar', 'rtl']);
 });
 
 test('unknown URLs get the 404 page with a 404 status', async ({ page }) => {

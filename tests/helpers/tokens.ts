@@ -2,18 +2,39 @@ import { readFileSync } from 'node:fs';
 
 const css = readFileSync(new URL('../../src/styles/tokens.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
-function block(source: string): Record<string, string> {
-  const body = source.slice(source.indexOf('{') + 1, source.indexOf('}'));
+/** Custom properties declared in the first `selector { … }` block. */
+function block(selector: string): Record<string, string> {
+  const start = css.indexOf(`${selector} {`);
+  if (start < 0) throw new Error(`tokens.css has no ${selector} block`);
+  const body = css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start));
   return Object.fromEntries([...body.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
 }
 
-/** Token values per color scheme, as declared in tokens.css (dark overrides light). */
+/** Resolve light-dark(a, b) and var(--x) references for one scheme. */
+function resolve(tokens: Record<string, string>, scheme: 0 | 1): Record<string, string> {
+  const value = (v: string): string =>
+    v
+      .replace(/light-dark\(\s*([^,()]+(?:\([^()]*\))?)\s*,\s*([^,()]+(?:\([^()]*\))?)\s*\)/g, (_, a, b) => (scheme ? b : a).trim())
+      .replace(/var\((--[a-z0-9-]+)\)/g, (ref, name) => (name in tokens ? value(tokens[name]) : ref));
+  return Object.fromEntries(Object.entries(tokens).map(([k, v]) => [k, value(v)]));
+}
+
+/** Accents a post may choose, from the `[data-accent='…']` blocks (see src/db/schema.ts POST_ACCENTS). */
+export const accentNames = () => [...css.matchAll(/\[data-accent='([a-z-]+)'\]/g)].map((m) => m[1]);
+
+/** Resolved token values per color scheme, for the default accent and for every accent override. */
 export function tokenSchemes() {
-  const light = block(css.slice(css.indexOf(':root')));
-  const darkStart = css.indexOf('@media (prefers-color-scheme: dark)');
-  if (darkStart < 0) throw new Error('tokens.css has no dark scheme block');
-  const dark = { ...light, ...block(css.slice(css.indexOf(':root', darkStart))) };
-  return { light, dark };
+  const root = block(':root');
+  const variants: [string, Record<string, string>][] = [
+    ['default', root],
+    ...accentNames().map((a): [string, Record<string, string>] => [a, { ...root, ...block(`[data-accent='${a}']`) }]),
+  ];
+  return Object.fromEntries(
+    variants.flatMap(([name, tokens]) => [
+      [`${name} light`, resolve(tokens, 0)],
+      [`${name} dark`, resolve(tokens, 1)],
+    ]),
+  );
 }
 
 /** WCAG 2.x contrast ratio between two #rrggbb colors. */

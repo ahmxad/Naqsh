@@ -11,19 +11,21 @@
 :root {
   color-scheme: light dark;
 
-  /* ── Color: light (default) ─────────────────────────────── */
-  --color-bg: #f8f5ef;            /* paper */
-  --color-surface: #fffdf8;
-  --color-text: #1d1a16;          /* ink */
-  --color-text-muted: #5c554b;
-  --color-border: #ddd5c7;
-  --color-accent: #1f4e79;        /* lapis */
-  --color-accent-hover: #163a5c;
-  --color-on-accent: #ffffff;
-  --color-focus: #1f4e79;
-  --color-selection: #cfe0f0;
-  --color-fact: #2c6249;          /* verdigris: documented fact */
-  --color-interpretation: #8a4b0f; /* ochre: interpretation */
+  /* ── Color: light-dark(light, dark) ──────────────────────── */
+  /* Each value resolves against the color-scheme of the element that uses it, so a page can force a scheme
+     with data-theme (below) and the OS preference applies otherwise. */
+  --color-bg: light-dark(#f8f5ef, #15130f);            /* paper / night */
+  --color-surface: light-dark(#fffdf8, #1d1a16);
+  --color-text: light-dark(#1d1a16, #ece6da);          /* ink */
+  --color-text-muted: light-dark(#5c554b, #b0a796);
+  --color-border: light-dark(#ddd5c7, #3a352d);
+  --color-accent: light-dark(#1f4e79, #8fb8e0);        /* lapis */
+  --color-accent-hover: light-dark(#163a5c, #b4d0ec);
+  --color-on-accent: light-dark(#ffffff, #15130f);
+  --color-focus: var(--color-accent);
+  --color-selection: light-dark(#cfe0f0, #2c4a66);
+  --color-fact: light-dark(#2c6249, #8cc9a8);          /* verdigris: documented fact */
+  --color-interpretation: light-dark(#8a4b0f, #e8b26f); /* ochre: interpretation */
 
   /* ── Typography ─────────────────────────────────────────── */
   /* Families come from Astro's Fonts API (astro.config.mjs). Naskh comes first but only covers Arabic
@@ -73,8 +75,8 @@
   --focus-offset: 2px;
   --underline-offset: 0.18em;
   --underline-thickness: 0.06em;
-  --shadow-sm: 0 1px 2px rgb(29 26 22 / 0.08);
-  --shadow-md: 0 4px 16px rgb(29 26 22 / 0.14);
+  --shadow-sm: 0 1px 2px light-dark(rgb(29 26 22 / 0.08), rgb(0 0 0 / 0.4));
+  --shadow-md: 0 4px 16px light-dark(rgb(29 26 22 / 0.14), rgb(0 0 0 / 0.5));
   --ratio-video: 16 / 9;
   --lift: -2px;                  /* hover lift for cards */
 
@@ -88,24 +90,26 @@
   --z-skip-link: 100;
 }
 
-/* ── Color: dark ──────────────────────────────────────────── */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg: #15130f;
-    --color-surface: #1d1a16;
-    --color-text: #ece6da;
-    --color-text-muted: #b0a796;
-    --color-border: #3a352d;
-    --color-accent: #8fb8e0;
-    --color-accent-hover: #b4d0ec;
-    --color-on-accent: #15130f;
-    --color-focus: #8fb8e0;
-    --color-selection: #2c4a66;
-    --color-fact: #8cc9a8;
-    --color-interpretation: #e8b26f;
-    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
-    --shadow-md: 0 4px 16px rgb(0 0 0 / 0.5);
-  }
+/* ── Per-post presentation (values are enums in src/db/schema.ts) ── */
+/* A post may force a color scheme… */
+[data-theme='light'] { color-scheme: light; }
+[data-theme='dark'] { color-scheme: dark; }
+
+/* …and pick an accent. Every accent is contrast-checked in both schemes (tests/unit/design-tokens.test.ts). */
+[data-accent='madder'] {
+  --color-accent: light-dark(#9b2c2c, #f0a39b);
+  --color-accent-hover: light-dark(#7a2121, #f7c6c0);
+  --color-selection: light-dark(#f3d3cf, #5c2a26);
+}
+[data-accent='malachite'] {
+  --color-accent: light-dark(#2f6b4f, #8fd1ae);
+  --color-accent-hover: light-dark(#22513b, #b5e2c9);
+  --color-selection: light-dark(#cfe8da, #24473a);
+}
+[data-accent='tyrian'] {
+  --color-accent: light-dark(#6b2f6b, #d6a3d6);
+  --color-accent-hover: light-dark(#522452, #e6c4e6);
+  --color-selection: light-dark(#ead3ea, #4a2a4a);
 }
 
 /* ── Reduced motion: collapse all durations ───────────────── */

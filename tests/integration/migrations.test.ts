@@ -25,7 +25,7 @@ describe('migrations', () => {
 
   it('creates the content tables', async () => {
     const { results } = await d1.prepare("select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name not like '\\_cf\\_%' escape '\\' order by name").all<{ name: string }>();
-    expect(results.map((r) => r.name)).toEqual(['categories', 'notes', 'post_categories', 'posts', 'relation_types', 'relations', 'sources']);
+    expect(results.map((r) => r.name)).toEqual(['categories', 'media', 'notes', 'post_categories', 'posts', 'relation_types', 'relations', 'sources']);
   });
 
   it('declares the foreign keys the data model relies on', async () => {
@@ -39,6 +39,7 @@ describe('migrations', () => {
       { target: 'categories', col: 'category_id', on_delete: 'RESTRICT' },
       { target: 'posts', col: 'post_id', on_delete: 'CASCADE' },
     ]);
+    expect(await fks('posts')).toEqual([{ target: 'media', col: 'cover_media_id', on_delete: 'SET NULL' }]);
     expect(await fks('categories')).toEqual([{ target: 'categories', col: 'parent_id', on_delete: 'RESTRICT' }]);
     expect(await fks('relations')).toEqual([
       { target: 'posts', col: 'from_post_id', on_delete: 'CASCADE' },
@@ -48,26 +49,43 @@ describe('migrations', () => {
   });
 });
 
-describe('0003_post_lang', () => {
-  it('adds the language without dropping posts or their cascading notes and relations', async () => {
-    const files = migrationFiles();
-    const at = files.findIndex((f) => f.includes('0003_post_lang'));
-    const { db: fresh, dispose: close } = await createTestD1();
-    try {
-      await applySqlFiles(fresh, files.slice(0, at));
-      await fresh.batch([
-        fresh.prepare("insert into posts (id, slug, title) values (1, 'a', 'A'), (2, 'b', 'B')"),
-        fresh.prepare("insert into notes (post_id, key, text) values (1, 'k', 'note')"),
-        fresh.prepare("insert into relations (from_post_id, to_post_id, type_id) values (1, 2, 1)"),
-      ]);
-      await applySqlFiles(fresh, files.slice(at));
-      const count = async (table: string) => (await fresh.prepare(`select count(*) as n from ${table}`).first<{ n: number }>())!.n;
-      expect([await count('posts'), await count('notes'), await count('relations')]).toEqual([2, 1, 1]);
+/** Apply the migrations before `name`, insert posts with a note and a relation, then apply the rest: nothing may cascade away. */
+async function migrateOverRows(name: string, check: (d1: TestD1) => Promise<void>) {
+  const files = migrationFiles();
+  const at = files.findIndex((f) => f.includes(name));
+  const { db: fresh, dispose: close } = await createTestD1();
+  try {
+    await applySqlFiles(fresh, files.slice(0, at));
+    await fresh.batch([
+      fresh.prepare("insert into posts (id, slug, title) values (1, 'a', 'A'), (2, 'b', 'B')"),
+      fresh.prepare("insert into notes (post_id, key, text) values (1, 'k', 'note')"),
+      fresh.prepare("insert into relations (from_post_id, to_post_id, type_id) values (1, 2, 1)"),
+    ]);
+    await applySqlFiles(fresh, files.slice(at));
+    const count = async (table: string) => (await fresh.prepare(`select count(*) as n from ${table}`).first<{ n: number }>())!.n;
+    expect([await count('posts'), await count('notes'), await count('relations')]).toEqual([2, 1, 1]);
+    await check(fresh);
+  } finally {
+    await close();
+  }
+}
+
+describe('migrations over existing rows', () => {
+  it('0003_post_lang adds the language without dropping posts, notes or relations', () =>
+    migrateOverRows('0003_post_lang', async (fresh) => {
       expect((await fresh.prepare('select lang from posts where id = 1').first<{ lang: string }>())!.lang).toBe('en');
-    } finally {
-      await close();
-    }
-  });
+    }));
+
+  it('0004_presentation_media adds presentation defaults without dropping posts, notes or relations', () =>
+    migrateOverRows('0004_presentation_media', async (fresh) => {
+      expect(await fresh.prepare('select cover_media_id, cover_style, layout, accent, theme from posts where id = 1').first()).toEqual({
+        cover_media_id: null,
+        cover_style: 'banner',
+        layout: 'standard',
+        accent: 'lapis',
+        theme: 'auto',
+      });
+    }));
 });
 
 describe('constraints', () => {
@@ -76,6 +94,12 @@ describe('constraints', () => {
     ['an unknown post language', "insert into posts (slug, title, lang) values ('x3', 'X', 'xx')", /CHECK/],
     ['an unknown post status', "insert into posts (slug, title, status) values ('x2', 'X', 'archived')", /CHECK/],
     ['a duplicate post slug', "insert into posts (slug, title) values ('house-of-wisdom-in-abbasid-baghdad', 'Dup')", /UNIQUE/],
+    ['an unknown accent', "update posts set accent = 'neon' where id = 1", /CHECK/],
+    ['an unknown layout', "update posts set layout = 'grid' where id = 1", /CHECK/],
+    ['an unknown theme', "update posts set theme = 'sepia' where id = 1", /CHECK/],
+    ['an unknown cover style', "update posts set cover_style = 'tiled' where id = 1", /CHECK/],
+    ['a cover that is not in the media library', "update posts set cover_media_id = 999 where id = 1", /FOREIGN KEY/],
+    ['an image without alt text', "insert into media (path, alt) values ('src/assets/media/x.jpg', '  ')", /CHECK/],
     ['an unknown source kind', "insert into sources (kind, title) values ('tertiary', 'X')", /CHECK/],
     ['a note with neither source nor text', "insert into notes (post_id, key) values (1, 'empty')", /CHECK/],
     ['a note key with spaces', "insert into notes (post_id, key, text) values (1, 'bad key', 'x')", /CHECK/],
@@ -94,6 +118,13 @@ describe('constraints', () => {
 
   it('allows the same category slug under different parents', async () => {
     await run("insert into categories (parent_id, slug, name) values (7, 'islamic-world', 'Islamic World (geography)')");
+  });
+
+  it('deleting an image clears the cover but keeps the post', async () => {
+    const { meta } = await run("insert into media (path, alt) values ('src/assets/media/tmp.jpg', 'A test image')");
+    await run('update posts set cover_media_id = ? where id = 2', meta.last_row_id);
+    await run('delete from media where id = ?', meta.last_row_id);
+    expect(await d1.prepare('select cover_media_id from posts where id = 2').first()).toEqual({ cover_media_id: null });
   });
 
   it('fills created/updated timestamps by default', async () => {

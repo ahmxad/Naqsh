@@ -1,7 +1,7 @@
 /**
  * Database schema — single source of truth for tables, enums and constraints (CLAUDE.md §5).
  * After changing it: `npm run db:generate` (writes a migration), then `npm run db:migrate:local`.
- * Media and presentation (Phase 6), likes and sessions (Phase 7) come later.
+ * Likes and sessions (Phase 7) come later.
  */
 import { sql } from 'drizzle-orm';
 import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
@@ -10,6 +10,16 @@ export const POST_STATUSES = ['draft', 'published'] as const;
 export const SOURCE_KINDS = ['primary', 'secondary'] as const;
 /** Article languages (BCP 47). Text direction is derived from the language (src/domain/language.ts). */
 export const POST_LANGS = ['en', 'ar'] as const;
+
+// Per-post presentation: allowed values, applied as data attributes that override tokens (src/styles/tokens.css).
+/** standard: article with the connections panel beside it; centered: one column, connections below. */
+export const POST_LAYOUTS = ['standard', 'centered'] as const;
+/** lapis is the site accent; the others are `[data-accent]` blocks in tokens.css, contrast-checked in tests. */
+export const POST_ACCENTS = ['lapis', 'madder', 'malachite', 'tyrian'] as const;
+/** auto follows the reader's OS setting. */
+export const POST_THEMES = ['auto', 'light', 'dark'] as const;
+/** banner: full content width above the title; inset: within the text column, below the title. */
+export const COVER_STYLES = ['banner', 'inset'] as const;
 
 const inList = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(', '));
 const nowMs = sql`(cast(unixepoch('subsec') * 1000 as integer))`;
@@ -21,6 +31,22 @@ const timestamps = {
     .default(nowMs)
     .$onUpdateFn(() => new Date()),
 };
+
+/**
+ * Images committed to the repository (ADR-003) under `path`, optimized into responsive images at build.
+ * Alt text is required: every image must be described for screen readers.
+ */
+export const media = sqliteTable(
+  'media',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    /** Repository path, e.g. src/assets/media/2026/house-of-wisdom-1a2b3c4d.jpg */
+    path: text('path').notNull().unique(),
+    alt: text('alt').notNull(),
+    ...timestamps,
+  },
+  (t) => [check('media_alt_present', sql`trim(${t.alt}) <> ''`)],
+);
 
 export const posts = sqliteTable(
   'posts',
@@ -35,11 +61,21 @@ export const posts = sqliteTable(
     lang: text('lang', { enum: POST_LANGS }).notNull().default('en'),
     status: text('status', { enum: POST_STATUSES }).notNull().default('draft'),
     publishedAt: integer('published_at', { mode: 'timestamp_ms' }),
+    /** Set null: deleting an image leaves the post without a cover rather than blocking or deleting it. */
+    coverMediaId: integer('cover_media_id').references(() => media.id, { onDelete: 'set null' }),
+    coverStyle: text('cover_style', { enum: COVER_STYLES }).notNull().default('banner'),
+    layout: text('layout', { enum: POST_LAYOUTS }).notNull().default('standard'),
+    accent: text('accent', { enum: POST_ACCENTS }).notNull().default('lapis'),
+    theme: text('theme', { enum: POST_THEMES }).notNull().default('auto'),
     ...timestamps,
   },
   (t) => [
     check('posts_status_valid', sql`${t.status} in (${inList(POST_STATUSES)})`),
     check('posts_lang_valid', sql`${t.lang} in (${inList(POST_LANGS)})`),
+    check('posts_cover_style_valid', sql`${t.coverStyle} in (${inList(COVER_STYLES)})`),
+    check('posts_layout_valid', sql`${t.layout} in (${inList(POST_LAYOUTS)})`),
+    check('posts_accent_valid', sql`${t.accent} in (${inList(POST_ACCENTS)})`),
+    check('posts_theme_valid', sql`${t.theme} in (${inList(POST_THEMES)})`),
     check('posts_published_has_date', sql`${t.status} <> 'published' or ${t.publishedAt} is not null`),
     index('posts_status_published_at_idx').on(t.status, t.publishedAt),
   ],

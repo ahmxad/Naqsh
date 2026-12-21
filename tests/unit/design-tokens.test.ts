@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { contrast, tokenSchemes } from '../helpers/tokens';
+import { accentNames, contrast, tokenSchemes } from '../helpers/tokens';
+import { POST_ACCENTS } from '../../src/db/schema';
 
 // WCAG 2.2 AA: 4.5:1 for text (1.4.3), 3:1 for UI components such as focus rings (1.4.11).
 const TEXT = 4.5;
@@ -27,6 +28,12 @@ const pairs: [fg: string, bg: string, min: number][] = [
 describe.each(Object.entries(tokenSchemes()))('%s color scheme', (_scheme, tokens) => {
   it.each(pairs)('%s on %s meets %s:1', (fg, bg, min) => {
     expect(contrast(tokens[fg], tokens[bg])).toBeGreaterThanOrEqual(min);
+  });
+});
+
+describe('per-post accents', () => {
+  it('tokens.css styles exactly the accents a post may store (lapis is the default)', () => {
+    expect(['lapis', ...accentNames()]).toEqual([...POST_ACCENTS]);
   });
 });
 

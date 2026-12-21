@@ -1,4 +1,4 @@
-import type { categories, notes, posts, relations, relationTypes, sources } from './schema';
+import type { categories, media, notes, posts, relations, relationTypes, sources } from './schema';
 
 export type Post = typeof posts.$inferSelect;
 export type NewPost = typeof posts.$inferInsert;
@@ -11,3 +11,4 @@ export type NewNote = typeof notes.$inferInsert;
 export type RelationType = typeof relationTypes.$inferSelect;
 export type NewRelationType = typeof relationTypes.$inferInsert;
 export type Relation = typeof relations.$inferSelect;
+export type Media = typeof media.$inferSelect;

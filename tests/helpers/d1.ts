@@ -1,4 +1,6 @@
 import { Miniflare } from 'miniflare';
+import { migrationFiles, readStatements } from '../../src/db/sql-files';
+import { createDb } from '../../src/db/client';
 
 export type TestD1 = Awaited<ReturnType<Miniflare['getD1Database']>>;
 
@@ -16,3 +18,17 @@ export async function createTestD1() {
   const db = await mf.getD1Database('DB');
   return { db, dispose: () => mf.dispose() };
 }
+
+/** Run each file's statements in order, one batch (transaction) per file, like the migration runner. */
+export async function applySqlFiles(d1: TestD1, files: readonly string[]) {
+  for (const file of files) await d1.batch(readStatements(file).map((s) => d1.prepare(s)));
+}
+
+/** Fresh D1 with every migration applied, plus a typed Drizzle client over it. */
+export async function createMigratedDb({ seed = false } = {}) {
+  const { db: d1, dispose } = await createTestD1();
+  await applySqlFiles(d1, [...migrationFiles(), ...(seed ? [SEED_FILE] : [])]);
+  return { d1, db: createDb(d1 as never), dispose };
+}
+
+export const SEED_FILE = 'src/db/seed.sql';

@@ -1,0 +1,10 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { copy } from '../config/site.config';
+import { routes } from '../config/routes';
+---
+<BaseLayout title={copy.notFoundTitle} noindex>
+  <h1>{copy.notFoundTitle}</h1>
+  <p>{copy.notFoundText}</p>
+  <p><a href={routes.home()}>{copy.latestArticles}</a> · <a href={routes.categories()}>{copy.categories}</a></p>
+</BaseLayout>

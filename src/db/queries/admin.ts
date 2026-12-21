@@ -4,23 +4,28 @@
  */
 import { eq, sql } from 'drizzle-orm';
 import type { Db } from '../client';
-import { categories, notes, postCategories, posts, sources } from '../schema';
-import type { NewCategory, NewNote, NewPost, NewSource } from '../types';
+import { categories, notes, postCategories, posts, relations, relationTypes, sources } from '../schema';
+import type { NewCategory, NewNote, NewPost, NewRelationType, NewSource } from '../types';
 import { DomainError, type DomainErrorCode } from '../../domain/errors';
 import { isValidSlug } from '../../domain/slug';
 import { wouldCreateCycle } from '../../domain/category-tree';
 import { NOTE_KEY_PATTERN } from '../../domain/citations';
+import { normalizePair } from '../../domain/connections';
 
 function assertSlug(slug: string) {
   if (!isValidSlug(slug)) throw new DomainError('invalid_slug', `"${slug}" is not a valid slug (lowercase letters, numbers and single hyphens).`);
 }
 
-/** Turn a foreign-key violation into a domain error the admin UI can explain. */
-async function restricted<T>(run: () => Promise<T>, code: DomainErrorCode, message: string): Promise<T> {
+type ConstraintRule = [constraint: 'FOREIGN KEY' | 'UNIQUE', code: DomainErrorCode, message: string];
+
+/** Turn constraint violations into domain errors the admin UI can explain. */
+async function onConstraint<T>(run: () => Promise<T>, ...rules: ConstraintRule[]): Promise<T> {
   try {
     return await run();
   } catch (error) {
-    if (/FOREIGN KEY constraint failed/i.test(String((error as Error)?.cause ?? error))) throw new DomainError(code, message);
+    const text = String((error as Error)?.cause ?? error);
+    const rule = rules.find(([constraint]) => text.includes(`${constraint} constraint failed`));
+    if (rule) throw new DomainError(rule[1], rule[2]);
     throw error;
   }
 }
@@ -50,7 +55,7 @@ export async function unpublishPost(db: Db, id: number) {
   return post;
 }
 
-/** Deletes the post with its notes and category links (cascade). Cited sources stay in the library. */
+/** Deletes the post with its notes, category links and connections (cascade). Cited sources stay in the library. */
 export async function deletePost(db: Db, id: number) {
   await db.delete(posts).where(eq(posts.id, id));
 }
@@ -84,11 +89,11 @@ export async function moveCategory(db: Db, id: number, newParentId: number | nul
 }
 
 export function deleteCategory(db: Db, id: number) {
-  return restricted(
-    () => db.delete(categories).where(eq(categories.id, id)),
+  return onConstraint(() => db.delete(categories).where(eq(categories.id, id)), [
+    'FOREIGN KEY',
     'category_in_use',
     'This category still has subcategories or posts. Move or remove them first.',
-  );
+  ]);
 }
 
 // ── Sources & notes ───────────────────────────────────────────
@@ -99,11 +104,64 @@ export async function createSource(db: Db, input: Omit<NewSource, 'id' | 'create
 }
 
 export function deleteSource(db: Db, id: number) {
-  return restricted(() => db.delete(sources).where(eq(sources.id, id)), 'source_in_use', 'This source is still cited by at least one note.');
+  return onConstraint(() => db.delete(sources).where(eq(sources.id, id)), ['FOREIGN KEY', 'source_in_use', 'This source is still cited by at least one note.']);
 }
 
 export async function createNote(db: Db, input: Omit<NewNote, 'id' | 'createdAt' | 'updatedAt'>) {
   if (!NOTE_KEY_PATTERN.test(input.key)) throw new DomainError('invalid_note_key', `"${input.key}" is not a valid note key (letters, numbers, - and _).`);
   const [note] = await db.insert(notes).values(input).returning();
   return note;
+}
+
+// ── Connections ───────────────────────────────────────────────
+
+/** A new connection kind is a row, not a migration. Symmetric kinds must use the same label both ways. */
+export async function createRelationType(db: Db, input: Pick<NewRelationType, 'key' | 'label' | 'inverseLabel' | 'symmetric'>) {
+  assertSlug(input.key);
+  if (input.symmetric && input.label !== input.inverseLabel) {
+    throw new DomainError('invalid_relation_type', 'A symmetric connection kind reads the same both ways, so both labels must match.');
+  }
+  const [type] = await onConstraint(() => db.insert(relationTypes).values(input).returning(), [
+    'UNIQUE',
+    'duplicate_relation',
+    `A connection kind "${input.key}" already exists.`,
+  ]);
+  return type;
+}
+
+async function getRelationType(db: Db, id: number) {
+  const [type] = await db.select().from(relationTypes).where(eq(relationTypes.id, id));
+  if (!type) throw new DomainError('not_found', `Connection kind ${id} does not exist.`);
+  return type;
+}
+
+const duplicate: ConstraintRule = ['UNIQUE', 'duplicate_relation', 'These posts already have this connection.'];
+
+/** Connect two posts: "`toPostId` is `fromPostId`'s <type label>". Symmetric kinds are stored once either way round. */
+export async function connectPosts(db: Db, input: { fromPostId: number; toPostId: number; typeId: number; note?: string | null }) {
+  const type = await getRelationType(db, input.typeId);
+  const pair = normalizePair(input.fromPostId, input.toPostId, type.symmetric);
+  const [relation] = await onConstraint(
+    () => db.insert(relations).values({ ...pair, typeId: type.id, note: input.note ?? null }).returning(),
+    duplicate,
+    ['FOREIGN KEY', 'not_found', 'One of the posts does not exist.'],
+  );
+  return relation;
+}
+
+/** Change a connection's kind, keeping its direction (re-normalized if the new kind is symmetric). */
+export async function changeRelationType(db: Db, id: number, typeId: number) {
+  const [current] = await db.select().from(relations).where(eq(relations.id, id));
+  if (!current) throw new DomainError('not_found', `Connection ${id} does not exist.`);
+  const type = await getRelationType(db, typeId);
+  const pair = normalizePair(current.fromPostId, current.toPostId, type.symmetric);
+  const [relation] = await onConstraint(
+    () => db.update(relations).set({ ...pair, typeId: type.id }).where(eq(relations.id, id)).returning(),
+    duplicate,
+  );
+  return relation;
+}
+
+export async function disconnectPosts(db: Db, id: number) {
+  await db.delete(relations).where(eq(relations.id, id));
 }

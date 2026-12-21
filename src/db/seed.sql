@@ -41,3 +41,10 @@ INSERT INTO notes (id, post_id, key, source_id, locator, quote, text) VALUES
   (4, 2, 'kennedy', 4, NULL, NULL, NULL),
   (5, 3, 'muqaddimah', 5, NULL, NULL, NULL),
   (6, 4, 'canary', NULL, NULL, NULL, 'CANARY-DRAFT note');
+--> statement-breakpoint
+-- Connections. Symmetric pairs are stored with from < to. The canary draft (post 4) is linked both ways and must never show up publicly.
+INSERT INTO relations (from_post_id, to_post_id, type_id, note) VALUES
+  (2, 1, (SELECT id FROM relation_types WHERE key = 'predecessor'), 'The library the siege destroyed.'),
+  (1, 3, (SELECT id FROM relation_types WHERE key = 'related-civilization'), NULL),
+  (1, 4, (SELECT id FROM relation_types WHERE key = 'related-event'), 'CANARY-DRAFT connection note'),
+  (4, 2, (SELECT id FROM relation_types WHERE key = 'predecessor'), 'CANARY-DRAFT connection note');

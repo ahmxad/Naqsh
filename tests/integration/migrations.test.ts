@@ -25,7 +25,7 @@ describe('migrations', () => {
 
   it('creates the content tables', async () => {
     const { results } = await d1.prepare("select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name not like '\\_cf\\_%' escape '\\' order by name").all<{ name: string }>();
-    expect(results.map((r) => r.name)).toEqual(['categories', 'notes', 'post_categories', 'posts', 'sources']);
+    expect(results.map((r) => r.name)).toEqual(['categories', 'notes', 'post_categories', 'posts', 'relation_types', 'relations', 'sources']);
   });
 
   it('declares the foreign keys the data model relies on', async () => {
@@ -40,6 +40,11 @@ describe('migrations', () => {
       { target: 'posts', col: 'post_id', on_delete: 'CASCADE' },
     ]);
     expect(await fks('categories')).toEqual([{ target: 'categories', col: 'parent_id', on_delete: 'RESTRICT' }]);
+    expect(await fks('relations')).toEqual([
+      { target: 'posts', col: 'from_post_id', on_delete: 'CASCADE' },
+      { target: 'posts', col: 'to_post_id', on_delete: 'CASCADE' },
+      { target: 'relation_types', col: 'type_id', on_delete: 'RESTRICT' },
+    ]);
   });
 });
 
@@ -55,6 +60,11 @@ describe('constraints', () => {
     ['a duplicate top-level category slug', "insert into categories (slug, name) values ('history', 'Dup')", /UNIQUE/],
     ['a duplicate sibling category slug', "insert into categories (parent_id, slug, name) values (1, 'islamic-world', 'Dup')", /UNIQUE/],
     ['a category that is its own parent', "update categories set parent_id = id where id = 8", /CHECK/],
+    ['a self-link', "insert into relations (from_post_id, to_post_id, type_id) values (1, 1, 1)", /CHECK/],
+    ['a duplicate relation', "insert into relations (from_post_id, to_post_id, type_id) select from_post_id, to_post_id, type_id from relations limit 1", /UNIQUE/],
+    ['a relation of an unknown kind', "insert into relations (from_post_id, to_post_id, type_id) values (1, 2, 999)", /FOREIGN KEY/],
+    ['deleting a relation kind in use', "delete from relation_types where key = 'predecessor'", /FOREIGN KEY/],
+    ['a duplicate relation kind key', "insert into relation_types (key, label, inverse_label) values ('predecessor', 'X', 'Y')", /UNIQUE/],
   ])('rejects %s', async (_label, sql, error) => {
     await expect(run(sql)).rejects.toThrow(error);
   });

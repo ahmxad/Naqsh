@@ -1,7 +1,7 @@
 /**
  * Database schema — single source of truth for tables, enums and constraints (CLAUDE.md §5).
  * After changing it: `npm run db:generate` (writes a migration), then `npm run db:migrate:local`.
- * Relationships (Phase 4), media and presentation (Phase 6), likes and sessions (Phase 7) come later.
+ * Media and presentation (Phase 6), likes and sessions (Phase 7) come later.
  */
 import { sql } from 'drizzle-orm';
 import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
@@ -121,5 +121,49 @@ export const notes = sqliteTable(
     index('notes_source_idx').on(t.sourceId),
     check('notes_has_content', sql`${t.sourceId} is not null or ${t.text} is not null`),
     check('notes_key_format', sql`${t.key} <> '' and ${t.key} not glob '*[^A-Za-z0-9_-]*'`),
+  ],
+);
+
+/**
+ * Kinds of historical connection. Rows, not an enum: a new kind is an insert, not a migration.
+ * A relation (from → to) reads "to is from's <label>"; on the `to` post, `from` is shown with `inverse_label`.
+ * Symmetric kinds use the same label both ways and are stored once with from < to (src/domain/connections.ts).
+ */
+export const relationTypes = sqliteTable(
+  'relation_types',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    key: text('key').notNull().unique(),
+    label: text('label').notNull(),
+    inverseLabel: text('inverse_label').notNull(),
+    symmetric: integer('symmetric', { mode: 'boolean' }).notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [check('relation_types_symmetric_label', sql`${t.symmetric} = 0 or ${t.inverseLabel} = ${t.label}`)],
+);
+
+/** A typed connection between two posts, stored once; backlinks are derived by querying `to_post_id`. */
+export const relations = sqliteTable(
+  'relations',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    fromPostId: integer('from_post_id')
+      .notNull()
+      .references(() => posts.id, { onDelete: 'cascade' }),
+    toPostId: integer('to_post_id')
+      .notNull()
+      .references(() => posts.id, { onDelete: 'cascade' }),
+    /** Restrict: a kind still in use cannot be deleted. */
+    typeId: integer('type_id')
+      .notNull()
+      .references(() => relationTypes.id, { onDelete: 'restrict' }),
+    note: text('note'),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('relations_from_to_type_unique').on(t.fromPostId, t.toPostId, t.typeId),
+    index('relations_to_idx').on(t.toPostId),
+    index('relations_type_idx').on(t.typeId),
+    check('relations_no_self_link', sql`${t.fromPostId} <> ${t.toPostId}`),
   ],
 );

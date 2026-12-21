@@ -8,6 +8,20 @@
       "when": 1797864550103,
       "tag": "0000_content_core",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797866775468,
+      "tag": "0001_connections",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797866777318,
+      "tag": "0002_seed_relation_types",
+      "breakpoints": true
     }
   ]
 }

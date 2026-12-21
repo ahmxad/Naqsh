@@ -4,6 +4,9 @@ export type DomainErrorCode =
   | 'category_cycle'
   | 'category_in_use'
   | 'source_in_use'
+  | 'self_relation'
+  | 'duplicate_relation'
+  | 'invalid_relation_type'
   | 'not_found';
 
 /** An expected, user-correctable failure (the admin UI shows `message`). */

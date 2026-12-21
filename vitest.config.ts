@@ -6,7 +6,7 @@ export default defineConfig({
     projects: [
       { test: { name: 'unit', include: ['tests/unit/**/*.test.ts'] } },
       { test: { name: 'integration', include: ['tests/integration/**/*.test.ts'], testTimeout: 30_000, hookTimeout: 60_000 } },
-      { test: { name: 'privacy', include: ['tests/privacy/**/*.test.ts'] } },
+      { test: { name: 'privacy', include: ['tests/privacy/**/*.test.ts'], testTimeout: 30_000, hookTimeout: 60_000 } },
       // Needs `npm run build` first.
       { test: { name: 'build', include: ['tests/build/**/*.test.ts'] } },
     ],

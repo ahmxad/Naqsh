@@ -1,0 +1,32 @@
+---
+import { flattenTree } from '../../domain/category-tree';
+
+interface Props {
+  categories: { id: number; parentId: number | null; name: string; sortOrder: number }[];
+  checked: ReadonlySet<number>;
+}
+
+const { categories, checked } = Astro.props;
+---
+<fieldset>
+  <legend>Categories</legend>
+  {categories.length === 0 && <p class="muted">No categories yet.</p>}
+  <ul>
+    {flattenTree(categories).map((c) => (
+      <li style={`--depth: ${c.depth}`}>
+        <label class="check"><input type="checkbox" name="categoryIds" value={c.id} checked={checked.has(c.id)} /> {c.name}</label>
+      </li>
+    ))}
+  </ul>
+</fieldset>
+
+<style>
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    padding-inline-start: calc(var(--space-5) * var(--depth));
+  }
+</style>

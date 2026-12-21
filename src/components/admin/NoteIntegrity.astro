@@ -1,0 +1,24 @@
+---
+import { adminRoutes } from '../../config/routes';
+import { numberNotes } from '../../domain/citations';
+
+interface Props {
+  postId: number;
+  body: string;
+  noteKeys: readonly string[];
+}
+
+const { postId, body, noteKeys } = Astro.props;
+const { missing, unused } = numberNotes(body, noteKeys.map((key) => ({ key })));
+---
+{missing.length > 0 && (
+  <p class="form-error">
+    The text references notes that don't exist, which readers would see as literal text:
+    {missing.map((k, i) => <>{i > 0 && ', '}<code>[^{k}]</code></>)}. <a href={adminRoutes.postNotes(postId)}>Add them on the Notes tab.</a>
+  </p>
+)}
+{unused.length > 0 && (
+  <p class="notice">
+    Notes not referenced in the text (readers won't see them): {unused.map((n, i) => <>{i > 0 && ', '}<code>{n.key}</code></>)}.
+  </p>
+)}

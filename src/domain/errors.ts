@@ -1,5 +1,7 @@
 export type DomainErrorCode =
   | 'invalid_slug'
+  | 'duplicate_slug'
+  | 'missing_publication_date'
   | 'invalid_note_key'
   | 'category_cycle'
   | 'category_in_use'

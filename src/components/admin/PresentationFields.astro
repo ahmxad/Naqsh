@@ -1,0 +1,52 @@
+---
+import { COVER_STYLES, POST_ACCENTS, POST_LAYOUTS, POST_THEMES } from '../../db/schema';
+import type { Media, Post } from '../../db/types';
+
+interface Props {
+  values: Pick<Post, 'coverMediaId' | 'coverStyle' | 'layout' | 'accent' | 'theme'>;
+  media: Media[];
+}
+
+const { values, media } = Astro.props;
+const labels: Record<string, string> = {
+  standard: 'Standard — connections beside the text',
+  centered: 'Centered — one column, connections below',
+  banner: 'Banner — full width above the title',
+  inset: 'Inset — in the text column, below the title',
+  lapis: 'Lapis blue (site default)',
+  madder: 'Madder red',
+  malachite: 'Malachite green',
+  tyrian: 'Tyrian purple',
+  auto: "Follow the reader's setting",
+  light: 'Always light',
+  dark: 'Always dark',
+};
+const choice = (name: string, options: readonly string[], current: string, label: string) => ({ name, options, current, label });
+const groups = [
+  choice('layout', POST_LAYOUTS, values.layout, 'Layout'),
+  choice('accent', POST_ACCENTS, values.accent, 'Accent colour'),
+  choice('theme', POST_THEMES, values.theme, 'Colour scheme'),
+  choice('coverStyle', COVER_STYLES, values.coverStyle, 'Cover style'),
+];
+---
+<fieldset class="stack">
+  <legend>Cover and presentation</legend>
+  <div>
+    <label for="coverMediaId">Cover image <span class="hint">Add images on the Media page.</span></label>
+    <select id="coverMediaId" name="coverMediaId">
+      <option value="">No cover</option>
+      {media.map((m) => <option value={m.id} selected={m.id === values.coverMediaId}>{m.alt}</option>)}
+    </select>
+  </div>
+  <div class="row">
+    {groups.map((g) => (
+      <div>
+        <label for={g.name}>{g.label}</label>
+        <select id={g.name} name={g.name}>
+          {g.options.map((o) => <option value={o} selected={o === g.current}>{labels[o] ?? o}</option>)}
+        </select>
+      </div>
+    ))}
+  </div>
+  <p class="hint">Every accent colour meets WCAG AA contrast in light and dark schemes (checked in CI).</p>
+</fieldset>

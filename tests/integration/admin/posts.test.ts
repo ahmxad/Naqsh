@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createMigratedDb } from '../../helpers/d1';
 import type { Db } from '../../../src/db/client';
-import { listPosts } from '../../../src/db/queries/admin/posts';
+import { createPost, getPost, listPosts, savePost, type PostFields } from '../../../src/db/queries/admin/posts';
 
 let db: Db;
 let dispose: () => Promise<void>;
@@ -31,5 +31,45 @@ describe('listPosts (admin)', () => {
   it('searches titles case-insensitively, treating % and _ literally', async () => {
     expect(await titles(db, { q: 'MONGOL' })).toEqual(['mongol-siege-of-baghdad-1258']);
     expect(await titles(db, { q: '%' })).toEqual([]);
+  });
+});
+
+describe('createPost / savePost', () => {
+  const fields = (patch: Partial<PostFields> = {}): PostFields => ({
+    title: 'T', slug: 'save-test', subtitle: null, excerpt: null, body: '', lang: 'en', publishedAt: null,
+    coverMediaId: null, coverStyle: 'banner', layout: 'standard', accent: 'lapis', theme: 'auto', ...patch,
+  });
+
+  it('rejects a slug another post uses, with a domain error', async () => {
+    await expect(createPost(db, { title: 'Dup', slug: 'house-of-wisdom-in-abbasid-baghdad', subtitle: null, excerpt: null, body: '', lang: 'en' })).rejects.toMatchObject({ code: 'duplicate_slug' });
+    const post = await createPost(db, { title: 'T', slug: 'save-test', subtitle: null, excerpt: null, body: '', lang: 'en' });
+    await expect(savePost(db, post.id, fields({ slug: 'mongol-siege-of-baghdad-1258' }), [])).rejects.toMatchObject({ code: 'duplicate_slug' });
+  });
+
+  it('saves fields and replaces the categories in one go', async () => {
+    const [{ id }] = await listPosts(db, { q: 'T' }).then((r) => r.filter((p) => p.slug === 'save-test'));
+    await savePost(db, id, fields({ title: 'Saved', accent: 'tyrian', layout: 'centered' }), [3, 3, 8]);
+    let found = await getPost(db, id);
+    expect(found!.post).toMatchObject({ title: 'Saved', accent: 'tyrian', layout: 'centered' });
+    expect(found!.categoryIds.sort()).toEqual([3, 8]);
+    await savePost(db, id, fields(), [1]);
+    found = await getPost(db, id);
+    expect(found!.categoryIds).toEqual([1]);
+  });
+
+  it('refuses to clear the publication date of a published post', async () => {
+    await expect(savePost(db, 1, fields({ slug: 'house-of-wisdom-in-abbasid-baghdad' }), [])).rejects.toMatchObject({ code: 'missing_publication_date' });
+  });
+
+  it('reports a missing category or cover image instead of crashing, and changes nothing', async () => {
+    const before = await getPost(db, 2);
+    await expect(savePost(db, 2, fields({ slug: 'mongol-siege-of-baghdad-1258', publishedAt: new Date(), coverMediaId: 999 }), [3])).rejects.toMatchObject({ code: 'not_found' });
+    await expect(savePost(db, 2, fields({ slug: 'mongol-siege-of-baghdad-1258', publishedAt: new Date() }), [999])).rejects.toMatchObject({ code: 'not_found' });
+    expect(await getPost(db, 2)).toEqual(before);
+  });
+
+  it('getPost returns drafts and null for unknown ids', async () => {
+    expect((await getPost(db, 4))!.post.status).toBe('draft');
+    expect(await getPost(db, 999)).toBeNull();
   });
 });

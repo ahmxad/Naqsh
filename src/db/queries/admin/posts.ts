@@ -2,12 +2,12 @@
  * Admin-only queries (posts). Never import from public pages; callers must have checked the
  * admin session server-side (Phase 7). Input shapes are validated with Zod at the HTTP boundary (src/server/).
  */
-import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../../client';
-import { POST_STATUSES, postCategories, posts } from '../../schema';
+import { notes, POST_STATUSES, postCategories, posts, sources } from '../../schema';
 import type { NewPost } from '../../types';
 import { DomainError } from '../../../domain/errors';
-import { assertSlug } from './shared';
+import { assertSlug, onConstraint, type ConstraintRule } from './shared';
 import { categorySubtree } from '../category-subtree';
 
 export interface PostFilters {
@@ -31,10 +31,49 @@ export function listPosts(db: Db, { status, categoryId, q }: PostFilters = {}) {
     .orderBy(desc(posts.updatedAt), desc(posts.id));
 }
 
-export async function createPost(db: Db, input: Pick<NewPost, 'slug' | 'title' | 'subtitle' | 'excerpt' | 'body'>) {
+const duplicateSlug = (slug: string): ConstraintRule => ['UNIQUE', 'duplicate_slug', `Another post already uses the slug "${slug}".`];
+
+export async function createPost(db: Db, input: Pick<NewPost, 'slug' | 'title' | 'subtitle' | 'excerpt' | 'body' | 'lang'>) {
   assertSlug(input.slug);
-  const [post] = await db.insert(posts).values({ ...input, status: 'draft' }).returning();
+  const [post] = await onConstraint(() => db.insert(posts).values({ ...input, status: 'draft' }).returning(), duplicateSlug(input.slug));
   return post;
+}
+
+/** Any post (drafts included) with its category ids and notes (with cited sources), or null. */
+export async function getPost(db: Db, id: number) {
+  const [post] = await db.select().from(posts).where(eq(posts.id, id));
+  if (!post) return null;
+  // Not db.batch for joined reads (CLAUDE.md → Database rules).
+  const [cats, postNotes] = await Promise.all([
+    db.select({ categoryId: postCategories.categoryId }).from(postCategories).where(eq(postCategories.postId, id)),
+    db.select({ note: notes, source: sources }).from(notes).leftJoin(sources, eq(notes.sourceId, sources.id)).where(eq(notes.postId, id)).orderBy(asc(notes.id)),
+  ]);
+  return { post, categoryIds: cats.map((c) => c.categoryId), notes: postNotes };
+}
+
+export type PostFields = Pick<
+  NewPost,
+  'title' | 'slug' | 'subtitle' | 'excerpt' | 'body' | 'lang' | 'publishedAt' | 'coverMediaId' | 'coverStyle' | 'layout' | 'accent' | 'theme'
+>;
+
+/** Save a post's editable fields and its categories in one transaction. Status changes go through publish/unpublish. */
+export async function savePost(db: Db, id: number, fields: PostFields, categoryIds: readonly number[]) {
+  assertSlug(fields.slug);
+  const [current] = await db.select({ status: posts.status }).from(posts).where(eq(posts.id, id));
+  if (!current) throw new DomainError('not_found', `Post ${id} does not exist.`);
+  if (current.status === 'published' && !fields.publishedAt) {
+    throw new DomainError('missing_publication_date', 'A published post needs a publication date. Unpublish it first to clear the date.');
+  }
+  await onConstraint(
+    () =>
+      db.batch([
+        db.update(posts).set(fields).where(eq(posts.id, id)),
+        db.delete(postCategories).where(eq(postCategories.postId, id)),
+        ...[...new Set(categoryIds)].map((categoryId) => db.insert(postCategories).values({ postId: id, categoryId })),
+      ]),
+    duplicateSlug(fields.slug),
+    ['FOREIGN KEY', 'not_found', 'A chosen category or cover image no longer exists.'],
+  );
 }
 
 /** Publish now (or at `at`). Re-publishing keeps the original publication date. */

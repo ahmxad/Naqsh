@@ -1,0 +1,43 @@
+---
+import { adminRoutes, routes } from '../../config/routes';
+
+interface Props {
+  post: { id: number; slug: string; title: string; lang: string; status: string };
+}
+
+const { post } = Astro.props;
+const tabs = [
+  { label: 'Edit', href: adminRoutes.post(post.id) },
+  { label: 'Notes', href: adminRoutes.postNotes(post.id) },
+  { label: 'Connections', href: adminRoutes.postConnections(post.id) },
+  { label: 'Preview', href: adminRoutes.postPreview(post.id) },
+];
+---
+<header class="post-header">
+  <p class="muted">{post.status === 'published' ? 'Published' : 'Draft'}{post.status === 'published' && <> · <a href={routes.article(post.slug)}>public page</a> (as last built)</>}</p>
+  <h1 lang={post.lang} dir="auto">{post.title}</h1>
+  <nav aria-label="Post">
+    <ul>
+      {tabs.map((t) => <li><a href={t.href} aria-current={Astro.url.pathname === t.href ? 'page' : undefined}>{t.label}</a></li>)}
+    </ul>
+  </nav>
+</header>
+
+<style>
+  .post-header {
+    margin-block-end: var(--space-5);
+  }
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0 0 var(--space-2);
+    list-style: none;
+    border-block-end: var(--border-width) solid var(--color-border);
+  }
+  [aria-current='page'] {
+    font-weight: var(--weight-semibold);
+    text-decoration-thickness: var(--border-width-accent);
+  }
+</style>

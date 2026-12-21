@@ -1,0 +1,127 @@
+---
+import { env } from 'cloudflare:workers';
+import { z } from 'zod';
+import AdminLayout from '../../../../layouts/AdminLayout.astro';
+import PostTabs from '../../../../components/admin/PostTabs.astro';
+import NoteIntegrity from '../../../../components/admin/NoteIntegrity.astro';
+import CategoryCheckboxes from '../../../../components/admin/CategoryCheckboxes.astro';
+import PresentationFields from '../../../../components/admin/PresentationFields.astro';
+import { adminRoutes } from '../../../../config/routes';
+import { createDb } from '../../../../db/client';
+import { POST_LANGS } from '../../../../db/schema';
+import { listCategories } from '../../../../db/queries/public';
+import { deletePost, getPost, publishPost, savePost, unpublishPost } from '../../../../db/queries/admin/posts';
+import { listMedia } from '../../../../db/queries/admin/media';
+import { languageName, textDirection } from '../../../../domain/language';
+import { action, handlePost, id } from '../../../../server/forms';
+import { postSchema, publicationDate } from '../../../../server/schemas/post';
+
+export const prerender = false;
+
+const postId = id.safeParse(Astro.params.id);
+const db = createDb(env.DB);
+const found = postId.success ? await getPost(db, postId.data) : null;
+if (!found) return new Response('Post not found', { status: 404 });
+const { post } = found;
+
+const save = ({ publishedOn, categoryIds, ...fields }: z.output<typeof postSchema>) =>
+  savePost(db, post.id, { ...fields, publishedAt: publicationDate(publishedOn, post.publishedAt) }, categoryIds);
+const result = await handlePost(Astro.request, Astro.url, {
+  save: action(postSchema, 'Post saved.', save),
+  publish: action(postSchema, 'Post saved and published.', async (input) => {
+    await save(input);
+    await publishPost(db, post.id);
+  }),
+  // Unpublish first, so the save may clear the publication date.
+  unpublish: action(postSchema, 'Post moved back to drafts and saved.', async (input) => {
+    await unpublishPost(db, post.id);
+    await save(input);
+  }),
+  delete: action(z.object({}), 'Post deleted.', async () => {
+    await deletePost(db, post.id);
+    return adminRoutes.posts();
+  }),
+});
+if (result instanceof Response) return result;
+if (result) Astro.response.status = 422;
+
+const [categories, media] = await Promise.all([listCategories(db), listMedia(db)]);
+// After a failed submit, refill the form with what was sent rather than what is stored.
+const sent = result?.values ?? {};
+const text = (name: string, stored: string | null) => (typeof sent[name] === 'string' ? sent[name] : (stored ?? ''));
+const checked = new Set(result ? [sent.categoryIds ?? []].flat().map(Number) : found.categoryIds);
+const body = text('body', post.body);
+const lang = text('lang', post.lang);
+const pick = <T extends string>(name: string, stored: T) => (typeof sent[name] === 'string' ? (sent[name] as T) : stored);
+const presentation = {
+  coverMediaId: result ? Number(sent.coverMediaId) || null : post.coverMediaId,
+  coverStyle: pick('coverStyle', post.coverStyle),
+  layout: pick('layout', post.layout),
+  accent: pick('accent', post.accent),
+  theme: pick('theme', post.theme),
+};
+const isPublished = post.status === 'published';
+---
+<AdminLayout title={`Edit: ${post.title}`} formError={result}>
+  <PostTabs post={post} />
+  <form method="post" class="stack">
+    <div>
+      <label for="title">Title</label>
+      <input id="title" name="title" required maxlength="300" value={text('title', post.title)} lang={lang} dir="auto" />
+    </div>
+    <div>
+      <label for="slug">Slug <span class="hint">Leave empty to generate it from the title.{isPublished && ' Changing it changes the public URL, and links to the old one will break.'}</span></label>
+      <input id="slug" name="slug" value={text('slug', post.slug)} lang={lang} dir="auto" />
+    </div>
+    <div>
+      <label for="subtitle">Subtitle</label>
+      <input id="subtitle" name="subtitle" value={text('subtitle', post.subtitle)} lang={lang} dir="auto" />
+    </div>
+    <div>
+      <label for="excerpt">Excerpt <span class="hint">Shown in lists, feeds and search results.</span></label>
+      <input id="excerpt" name="excerpt" value={text('excerpt', post.excerpt)} lang={lang} dir="auto" />
+    </div>
+    <div>
+      <label for="lang">Language</label>
+      <select id="lang" name="lang">
+        {POST_LANGS.map((l) => <option value={l} selected={l === lang}>{languageName(l)}</option>)}
+      </select>
+    </div>
+    <div>
+      <label for="body">Body <span class="hint">Markdown. Cite notes with <code>[^key]</code>; mark passages with <code>&gt; [!fact]</code> or <code>&gt; [!interpretation]</code>; a YouTube link alone on a line becomes a video.</span></label>
+      <textarea id="body" name="body" lang={lang} dir={textDirection(lang)}>{body}</textarea>
+    </div>
+    <NoteIntegrity postId={post.id} body={body} noteKeys={found.notes.map((n) => n.note.key)} />
+    <div>
+      <label for="publishedOn">Publication date <span class="hint">UTC. {isPublished ? 'Required while published.' : 'Leave empty to use the day you publish.'}</span></label>
+      <input id="publishedOn" name="publishedOn" type="date" value={text('publishedOn', post.publishedAt?.toISOString().slice(0, 10) ?? null)} />
+    </div>
+    <CategoryCheckboxes categories={categories} checked={checked} />
+    <PresentationFields values={presentation} media={media} />
+    <div class="row actions">
+      <button name="intent" value="save" class="shrink">Save</button>
+      {isPublished ? (
+        <button name="intent" value="unpublish" class="shrink secondary">Save and unpublish</button>
+      ) : (
+        <button name="intent" value="publish" class="shrink secondary">Save and publish</button>
+      )}
+    </div>
+  </form>
+
+  <details class="confirm">
+    <summary>Delete this post…</summary>
+    <form method="post" class="stack">
+      <p>This deletes the post with its notes, category links and connections. Sources stay in the library. It cannot be undone.</p>
+      <button name="intent" value="delete" class="danger">Delete “{post.title}” permanently</button>
+    </form>
+  </details>
+</AdminLayout>
+
+<style>
+  .actions {
+    margin-block-start: var(--space-5);
+  }
+  details.confirm {
+    margin-block-start: var(--space-7);
+  }
+</style>

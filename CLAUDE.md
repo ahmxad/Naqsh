@@ -167,7 +167,7 @@ Accessibility (WCAG 2.2 AA):
 
 - Conventional commits: `type(scope): summary` — types `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `perf`, `style`, `build`, `ci`.
 - Atomic commits: one logical change each. Never mix unrelated features.
-- Commit and push after every meaningful, verified change.
+- Commit locally after each meaningful change (one area of a phase); push once per phase, after `npm run verify` passes.
 - Before pushing: `git fetch` and confirm `origin/main` has not moved unexpectedly. Dashboard media uploads (`chore(media): add src/assets/media/…`, ADR-003) are expected commits: pull them, don't report them.
 - **Never** force-push, rebase published history, `reset --hard` over user work, or amend pushed commits.
 - If the working tree is dirty with unknown changes, the branch is unexpected, or the remote has unreviewed commits: **stop and report**.
@@ -191,10 +191,12 @@ tests/
 Commands: `npm run check` (types) · `npm test` (unit + db + privacy) · `npm run build:seed` (build from a fresh seeded throwaway D1 — what the build/e2e suites expect) · `npm run test:build` · `npm run test:e2e` (Chromium; needs `npx playwright install --no-shell chromium` once) · `npm run test:visual` / `npm run test:lighthouse` (nightly workflow; visual baselines are generated in CI) · `npm run verify` (everything, CI order).
 
 - New logic ships with tests in the same commit. Each test file creates its own D1 via `createTestD1()`; no shared state.
-- Tests must be able to fail: when adding a guard, break the code once locally and watch the test go red.
+- Tests must be able to fail: for security and privacy guards (auth, sessions, draft isolation, admin guard), break the code once locally and watch the test go red. Other tests don't need this step.
 - CI (`.github/workflows/ci.yml`) must stay green on `main`. It uses no secrets; never add `pull_request_target`.
-- Expensive suites (cross-browser, visual, Lighthouse) run nightly, on `main`, or with PR label `full-tests`, not on every push.
-- A phase is "done" only when `npm run verify` passes locally and CI is green. Report failures honestly with output.
+- Expensive suites (cross-browser, visual, Lighthouse) run nightly, on demand, or with PR label `full-tests`, never on push. A red nightly visual job after an intended UI change is expected: baselines are regenerated once, in Phase 8.
+- Development speed: while building a phase, run only the tests for the area you're changing (`npx vitest run <file>`, `npx playwright test <file>`). Run `npm run verify` once, at the end of the phase. Check by hand (curl, screenshots) only what no test covers, e.g. how a new page looks the first time.
+- Never skip, at any speed: reading generated migrations, draft-isolation probes, secrets/privacy tests.
+- A phase is "done" when `npm run verify` passes locally and CI is green after its single push. Report failures honestly with output.
 
 ## 11. Workflow rules for Claude
 

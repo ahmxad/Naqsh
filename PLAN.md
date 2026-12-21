@@ -192,9 +192,9 @@ Recommendation: start with **repo-based media** (zero risk to the $0 rule); swit
 | Build output | Vitest over `.cloudflare/output/` | `tests/build/` | every push/PR |
 | Dependency audit | `npm audit --omit=dev --audit-level=high` | CI step | every push/PR |
 | E2E + accessibility | Playwright (Chromium) + @axe-core/playwright | `tests/e2e/` | every PR + main (from Phase 5) |
-| Cross-browser / responsive | Playwright Firefox + WebKit + mobile viewports | `tests/e2e/` | nightly, main, PR label `full-tests` |
-| Visual regression | Playwright `toHaveScreenshot` (baselines in repo, Linux only) | `tests/visual/` | nightly, main, PR label `full-tests` |
-| Performance | Lighthouse CI (`@lhci/cli`, local filesystem reports) + JS-size budget test | `tests/build/`, `lighthouserc` | nightly, main, label `full-tests`; JS budget every push |
+| Cross-browser / responsive | Playwright Firefox + WebKit + mobile viewports | `tests/e2e/` | nightly, on demand, PR label `full-tests` |
+| Visual regression | Playwright `toHaveScreenshot` (baselines in repo, Linux only) | `tests/visual/` | nightly, on demand, PR label `full-tests`; baselines regenerated once in Phase 8 |
+| Performance | Lighthouse CI (`@lhci/cli`, local filesystem reports) + JS-size budget test | `tests/build/`, `lighthouserc` | nightly, on demand, label `full-tests`; JS budget every push |
 | Static security analysis | GitHub CodeQL + dependency review (free for public repos) | workflow | PR + weekly |
 | External links | link checker over built HTML | workflow | weekly |
 | Deployment smoke | Playwright against the live URL, no secrets | workflow | after each production deploy |
@@ -208,7 +208,7 @@ Commands (local = CI):
 
 ### CI security rules
 
-- Workflows trigger on `push` (main) and `pull_request` only. **Never `pull_request_target`**, so fork PRs run with a read-only token and no secrets.
+- CI triggers on `push` (main) and `pull_request`; Full tests on schedule, `workflow_dispatch` and labelled PRs. **Never `pull_request_target`**, so fork PRs run with a read-only token and no secrets.
 - Test workflows need **no secrets**: the database is a fresh in-memory Miniflare D1 per test file. Production credentials only ever live in the (Phase 9) deploy workflow, behind a protected GitHub Environment that runs on `main` only.
 - `permissions: contents: read` by default; checkout with `persist-credentials: false`.
 - Third-party actions are pinned to full commit SHAs (tag in a comment); Dependabot proposes weekly updates as reviewable PRs.
@@ -412,6 +412,7 @@ Items moved out of a finished phase appear unticked in the phase that now owns t
   - [ ] D1 query and index review; free-tier usage estimate
   - [ ] Backup/export script and a tested restore into a fresh DB
   - [ ] `docs/security.md` and `docs/operations.md`
+  - [ ] Regenerate visual baselines once for all UI changes since Phase 6 (Full tests workflow, `update-snapshots`), review and commit them; fix the double period after authors ending in "." in `SourceCitation` first
 - **Deliverables:** `npm run verify` and all CI workflows green; security and operations docs.
 - **Depends on:** Phases 1–7.
 - **Acceptance:** all budgets met; zero axe violations; `npm audit` no high/critical; restore-from-export tested.

@@ -1,12 +1,10 @@
 # Expensive suites (PLAN.md → Testing strategy): other browsers and mobile viewports, visual regression, Lighthouse.
-# Runs nightly, on main, on demand, and on pull requests labelled `full-tests`. Uses no secrets.
+# Runs nightly, on demand, and on pull requests labelled `full-tests` (not on every push: CLAUDE.md §10). Uses no secrets.
 name: Full tests
 
 on:
   schedule:
     - cron: '17 3 * * *'
-  push:
-    branches: [main]
   pull_request:
     types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:

@@ -49,7 +49,9 @@ Open decisions (owner to confirm, see PLAN.md §"Decisions needed"): admin auth 
 ├─ CLAUDE.md, PLAN.md, README.md, LICENSE
 ├─ astro.config.mjs        # framework config only — no site values here
 ├─ cloudflare.config.ts    # Worker name + bindings (D1, vars). No secrets. (The adapter ignores wrangler.toml.)
-├─ drizzle/                # generated SQL migrations (committed, never hand-edited after apply)
+├─ drizzle.config.ts       # drizzle-kit: schema.ts → migrations/
+├─ migrations/             # generated SQL migrations (committed; never hand-edited after apply)
+├─ scripts/                # node-only tooling (d1-local.ts: local migrate/seed/reset)
 ├─ public/                 # static files served as-is (favicons, robots.txt, fonts)
 ├─ src/
 │  ├─ config/              # SINGLE SOURCE OF TRUTH for non-visual config
@@ -63,7 +65,9 @@ Open decisions (owner to confirm, see PLAN.md §"Decisions needed"): admin auth 
 │  ├─ db/
 │  │  ├─ schema.ts         # all tables, enums, relations (Drizzle)
 │  │  ├─ types.ts          # inferred row/insert types re-exported from schema
-│  │  └─ queries/          # one module per domain: posts, categories, sources, connections, likes
+│  │  ├─ client.ts         # createDb(env.DB) → typed Drizzle client
+│  │  ├─ seed.sql          # development seed (never production content)
+│  │  └─ queries/          # public.ts (published-only reads) · admin.ts (mutations)
 │  ├─ domain/              # pure logic, no I/O (slugify, tree building, relation normalization, citation numbering)
 │  ├─ server/              # server-only code: auth, sessions, rate limit, validation schemas
 │  ├─ components/
@@ -114,7 +118,13 @@ Enforcement:
 - Components: `.astro` by default. Interactive islands use vanilla TS or tiny scripts; a UI framework (e.g. Preact) only with a documented reason in PLAN.md.
 - Names: `kebab-case` files, `PascalCase` components, `camelCase` functions, `snake_case` DB columns.
 - Comments explain *why*, not *what*. Known shortcuts get `// shortcut: <limit>, <when to upgrade>`.
-- Errors: never swallow. Server handlers return typed error responses; admin UI shows them.
+- Errors: never swallow. Expected failures throw `DomainError` (src/domain/errors.ts) with a code the admin UI can explain.
+
+### Database rules
+- Change `src/db/schema.ts`, then `npm run db:generate`; commit the schema and the generated migration together. CI fails on drift.
+- Public pages read through `src/db/queries/public.ts` only; every query there must filter on published status, and every new query needs a probe in `tests/privacy/draft-isolation.test.ts`.
+- Don't use `db.batch()` for selects with joins (drizzle-orm 0.45.4 mis-maps shared column names); run reads with `Promise.all`. Batching writes is fine.
+- D1 allows at most 100 bound parameters per query; pass large id lists via a subquery or `json_each`, not `inArray`.
 
 ### Dependency rules
 - Every new dependency needs: a reason it can't be done in <~30 lines, licence check (MIT/Apache/BSD/ISC/OFL), and size impact on public pages (should be 0 KB for server/admin-only deps).

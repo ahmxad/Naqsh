@@ -140,10 +140,10 @@ Recommendation: start with **repo-based media** (zero risk to the $0 rule); swit
 ## Data model sketch (finalized in Phase 3)
 
 - **posts**: id, slug (unique), title, subtitle, excerpt, body (format per editor decision), status (`draft|published`), published_at, updated_at, created_at, cover_media_id, presentation fields (`layout` enum, `accent` token-or-validated-hex, `cover_style` enum, `theme` enum).
-- **categories**: id, parent_id → categories.id (nullable), slug, name, description, sort_order. Unique (parent_id, slug). Cycle prevention in domain logic + trigger. Tree/breadcrumbs via recursive CTE.
+- **categories**: id, parent_id → categories.id (nullable, restrict), slug, name, description, sort_order. Unique (parent_id, slug) plus a partial unique index on slug for top-level rows. Cycle prevention in the domain layer (SQLite triggers can't use recursive CTEs) plus a not-own-parent CHECK. Trees/breadcrumbs built in TypeScript from the flat list; subtree post listing via recursive CTE.
 - **post_categories**: post_id, category_id (many-to-many; a post may sit in several branches).
 - **sources**: id, kind (`primary|secondary`), title, author(s), publisher, date (free-text historical date + optional ISO), url, archive_url, accessed_at, notes. Reusable across posts.
-- **citations**: id, post_id, source_id, anchor_key (used inline), locator (page/folio), quote, note, claim_type (`fact|interpretation`), position. Footnote numbers derived at render from order — never stored.
+- **notes** (citations + footnotes): id, post_id (cascade), key (used inline as `[^key]`, unique per post), source_id (nullable, restrict), locator, quote, text. CHECK: a source or text is required. Footnote numbers derived from first reference — never stored.
 - **relation_types**: id, key, label, inverse_label, symmetric (bool). Seeded: related-event (sym), predecessor ↔ consequence, related-person (sym), related-civilization (sym), contrasting-account (sym). New types = new rows, no schema change.
 - **relations**: id, from_post_id, to_post_id, type_id, note, created_at. Stored **once**; unique (from, to, type); symmetric types stored with normalized order (`from < to`); CHECK from ≠ to. Backlinks = reverse query using `inverse_label`.
 - **media**: id, path/key, alt (required), caption, credit/licence, width, height.
@@ -212,10 +212,10 @@ Recommended ruleset on `main`, to be applied by the owner (or by Claude with exp
 |---|---|---|
 | Unit | **1** (config contract) → 3, 4 | Pure domain logic: slugs, category tree, cycle checks, footnote numbering, relation normalization |
 | Integration | **1** (D1 capabilities) → 3, 4, 7 | Real D1 behaviour: FKs, recursive CTEs, unique/check constraints, atomic batches; then query modules |
-| Database migration & integrity | 3 | Fresh DB = all migrations applied in order; schema has no drift from `schema.ts`; FK/unique/check constraints present; seed loads |
-| Content integrity | 3 → 5 | Every citation points at a source; footnote refs ↔ notes ↔ back-links match; bibliography split primary/secondary; relations have both ends and valid types |
+| Database migration & integrity | **3** (journal ↔ files, FKs, constraints, seed loads, drift check in CI) | Fresh DB = all migrations applied in order; schema has no drift from `schema.ts`; FK/unique/check constraints present; seed loads |
+| Content integrity | **3** (refs ↔ notes, bibliography split, restrict/cascade rules) → 5 | Every citation points at a source; footnote refs ↔ notes ↔ back-links match; bibliography split primary/secondary; relations have both ends and valid types |
 | Unicode / RTL / Markdown | **1** (D1 round-trip) → 3, 5 | Arabic/diacritics/combining marks survive DB, slugs and Markdown; `dir`/`lang` set correctly; bidi-safe rendering |
-| Privacy | **1** (repo hygiene, build leaks) → 3, 5, 7 | Secrets never tracked or bundled; a canary draft never appears in any query, HTML, sitemap, RSS or API response |
+| Privacy | **1** (repo hygiene, build leaks), **3** (canary draft vs every public query) → 5, 7 | Secrets never tracked or bundled; a canary draft never appears in any query, HTML, sitemap, RSS or API response |
 | Performance & build | **1** (build checks, JS budget) → 2, 5, 8 | Build succeeds; JS/CSS/font budgets; Lighthouse thresholds (CLAUDE.md §7) |
 | SEO & metadata | **1** (basics) → 5 | title, description, canonical, OG, `lang`; valid sitemap, robots, RSS; one `h1` |
 | Accessibility (WCAG 2.2 AA) | **2** (token contrast, axe light/dark, skip link, focus, reflow, reduced motion) → 5, 6 | axe zero violations per template; keyboard paths; focus visible; reduced-motion honoured |
@@ -253,6 +253,7 @@ Each phase ends with: all checks green, acceptance criteria met, commits pushed,
 - **Commits:** `feat(tokens): establish centralized design tokens`, `feat(config): add site, routes, navigation and feature config`, `feat(layout): add accessible base layout`, `build(lint): forbid magic values outside tokens`.
 
 ### Phase 3 — Data Layer, Citations & Nested Taxonomy
+- **Status:** done 2026-12-21. Notes: citations and footnotes are one `notes` table (a note cites a source and/or carries commentary), referenced in Markdown as `[^key]` with numbers derived from first reference; fact-vs-interpretation marking lives in the Markdown and is rendered in Phase 5; the bibliography is derived from cited sources (no separate uncited list yet); presentation fields and media move to Phase 6 with the editor that uses them; migrations are generated by drizzle-kit and applied by `cf d1 migrations apply` (local and remote share the same bookkeeping); `cf d1 query` has no local mode, so the dev seed is loaded through Miniflare into the same `.cloudflare/state`; the DB binding has a placeholder local `id` until the real database is created in Phase 9; drizzle-orm 0.45.4's D1 `batch()` mis-maps joined selects with shared column names, so reads run in parallel instead (writes may still batch).
 - **Objectives:** schema, migrations, and query modules for posts, categories, sources, citations, media.
 - **Tasks:** `schema.ts` + migrations; seed script with realistic sample history content; domain logic: slugify, category tree builder, breadcrumb path, cycle detection, citation/footnote numbering, fact vs interpretation; query modules (published-only public queries separated from admin queries).
 - **Deliverables:** migrated local D1 with seed data; tested query layer.

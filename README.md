@@ -19,7 +19,10 @@ npm run verify    # everything CI runs, in order
 
 In a non-interactive shell, `astro dev` runs in the background; stop it with `npx astro dev stop`.
 
-- Local D1 data lives in `.cloudflare/state/` (git-ignored). Delete that folder to reset it.
+- Local D1 data lives in `.cloudflare/state/` (git-ignored).
+  - `npm run db:reset:local` — recreate it: apply migrations and load the development seed
+  - `npm run db:migrate:local` / `npm run db:seed:local` — run one step
+  - After editing `src/db/schema.ts`: `npm run db:generate`, then `npm run db:migrate:local`
 - Local secrets go in `.dev.vars` (git-ignored). Never commit secrets.
 - Bindings (D1, vars) are declared in `cloudflare.config.ts`.
 - Design tokens live in `src/styles/tokens.css`; site copy in `src/config/`. While `npm run dev` runs, `/styleguide` shows every token.

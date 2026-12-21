@@ -7,6 +7,7 @@ export type DomainErrorCode =
   | 'empty_note'
   | 'category_cycle'
   | 'category_in_use'
+  | 'duplicate_category_slug'
   | 'source_in_use'
   | 'self_relation'
   | 'duplicate_relation'

@@ -1,0 +1,138 @@
+---
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { createDb } from '../../../db/client';
+import { listCategories } from '../../../db/queries/public';
+import { createCategory, deleteCategory, reorderCategory, updateCategory } from '../../../db/queries/admin/taxonomy';
+import { flattenTree, subtreeIds } from '../../../domain/category-tree';
+import { action, handlePost } from '../../../server/forms';
+import { categoryIdSchema, categorySchema, reorderSchema } from '../../../server/schemas/taxonomy';
+
+export const prerender = false;
+
+const db = createDb(env.DB);
+const result = await handlePost(Astro.request, Astro.url, {
+  // New categories go last among their siblings.
+  create: action(categorySchema, 'Category created.', async (input) => void (await createCategory(db, { ...input, sortOrder: 1_000_000 }))),
+  update: action(categorySchema.and(categoryIdSchema), 'Category saved.', async ({ categoryId, ...input }) => void (await updateCategory(db, categoryId, input))),
+  reorder: action(reorderSchema, 'Order changed.', ({ categoryId, direction }) => reorderCategory(db, categoryId, direction)),
+  delete: action(categoryIdSchema, 'Category deleted.', async ({ categoryId }) => void (await deleteCategory(db, categoryId))),
+});
+if (result instanceof Response) return result;
+if (result) Astro.response.status = 422;
+
+const rows = await listCategories(db);
+const tree = flattenTree(rows);
+const childCount = (cid: number) => rows.filter((r) => r.parentId === cid).length;
+const siblingsOf = (r: (typeof tree)[number]) => tree.filter((s) => s.parentId === r.parentId);
+const sent = result?.values ?? {};
+const sentText = (name: string) => (result && sent.intent === 'create' && typeof sent[name] === 'string' ? sent[name] : '');
+---
+<AdminLayout title="Categories" formError={result}>
+  <h1>Categories</h1>
+  <p class="muted">Categories nest to any depth. Each category page lists the posts in its whole subtree. A category that still has subcategories or posts can't be deleted.</p>
+
+  <section aria-labelledby="new-heading">
+    <h2 id="new-heading">New category</h2>
+    <form method="post" class="stack">
+      <div class="row">
+        <div><label for="new-name">Name</label><input id="new-name" name="name" required maxlength="200" value={sentText('name')} dir="auto" /></div>
+        <div><label for="new-slug">Slug <span class="hint">Empty: from the name.</span></label><input id="new-slug" name="slug" value={sentText('slug')} dir="auto" /></div>
+        <div>
+          <label for="new-parent">Parent</label>
+          <select id="new-parent" name="parentId">
+            <option value="">None (top level)</option>
+            {tree.map((c) => <option value={c.id} selected={String(c.id) === sent.parentId && sent.intent === 'create'}>{'— '.repeat(c.depth)}{c.name}</option>)}
+          </select>
+        </div>
+      </div>
+      <div><label for="new-description">Description <span class="hint">Optional, shown on the category page.</span></label><input id="new-description" name="description" value={sentText('description')} dir="auto" /></div>
+      <button name="intent" value="create">Create category</button>
+    </form>
+  </section>
+
+  <section aria-labelledby="tree-heading">
+    <h2 id="tree-heading">Tree ({rows.length})</h2>
+    {rows.length === 0 && <p class="muted">No categories yet.</p>}
+    <ul class="tree">
+      {tree.map((c) => {
+        const siblings = siblingsOf(c);
+        const position = siblings.findIndex((s) => s.id === c.id);
+        // A category can't move under itself or its own descendants.
+        const blocked = new Set(subtreeIds(rows, c.id));
+        return (
+          <li style={`--depth: ${c.depth}`}>
+            <div class="row line">
+              <span class="name" dir="auto">{c.name} <span class="muted">/{c.slug}</span></span>
+              <form method="post" class="shrink reorder">
+                <input type="hidden" name="categoryId" value={c.id} />
+                <button name="direction" value="up" class="secondary" disabled={position === 0} aria-label={`Move ${c.name} up`}>↑</button>
+                <button name="direction" value="down" class="secondary" disabled={position === siblings.length - 1} aria-label={`Move ${c.name} down`}>↓</button>
+                <input type="hidden" name="intent" value="reorder" />
+              </form>
+            </div>
+            <details>
+              <summary>Edit or move {c.name}…</summary>
+              <form method="post" class="stack">
+                <input type="hidden" name="categoryId" value={c.id} />
+                <div class="row">
+                  <div><label for={`name-${c.id}`}>Name</label><input id={`name-${c.id}`} name="name" required maxlength="200" value={c.name} dir="auto" /></div>
+                  <div><label for={`slug-${c.id}`}>Slug <span class="hint">Changing it changes the public URL.</span></label><input id={`slug-${c.id}`} name="slug" value={c.slug} dir="auto" /></div>
+                  <div>
+                    <label for={`parent-${c.id}`}>Parent</label>
+                    <select id={`parent-${c.id}`} name="parentId">
+                      <option value="">None (top level)</option>
+                      {tree.filter((p) => !blocked.has(p.id)).map((p) => <option value={p.id} selected={p.id === c.parentId}>{'— '.repeat(p.depth)}{p.name}</option>)}
+                    </select>
+                  </div>
+                </div>
+                <div><label for={`description-${c.id}`}>Description</label><input id={`description-${c.id}`} name="description" value={c.description ?? ''} dir="auto" /></div>
+                <button name="intent" value="update">Save category</button>
+              </form>
+              {childCount(c.id) === 0 && (
+                <details class="confirm">
+                  <summary>Delete {c.name}…</summary>
+                  <form method="post">
+                    <p>Only possible while no post is filed under it.</p>
+                    <input type="hidden" name="categoryId" value={c.id} />
+                    <button name="intent" value="delete" class="danger">Delete “{c.name}” permanently</button>
+                  </form>
+                </details>
+              )}
+            </details>
+          </li>
+        );
+      })}
+    </ul>
+  </section>
+</AdminLayout>
+
+<style>
+  .tree {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tree > li {
+    padding-block: var(--space-2);
+    padding-inline-start: calc(var(--space-5) * var(--depth));
+    border-block-end: var(--border-width) solid var(--color-border);
+  }
+  .line {
+    align-items: center;
+  }
+  .reorder {
+    display: flex;
+    gap: var(--space-1);
+  }
+  .reorder button {
+    padding: var(--space-1) var(--space-2);
+  }
+  .reorder button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  details form {
+    margin-block: var(--space-3);
+  }
+</style>

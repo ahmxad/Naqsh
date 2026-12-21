@@ -1,0 +1,49 @@
+---
+import type { Source } from '../../db/types';
+
+interface Props {
+  /** Unique per form on the page, for label/input ids. */
+  idPrefix: string;
+  values: Record<string, unknown>;
+  sources: Source[];
+  /** Keys the body references without a note, offered as suggestions. */
+  suggestedKeys?: string[];
+  lang: string;
+}
+
+const { idPrefix, values, sources, suggestedKeys = [], lang } = Astro.props;
+const v = (name: string) => (values[name] == null ? '' : String(values[name]));
+const fid = (name: string) => `${idPrefix}-${name}`;
+---
+<div class="row">
+  <div>
+    <label for={fid('key')}>Key <span class="hint">Referenced in the body as <code>[^key]</code>.</span></label>
+    <input id={fid('key')} name="key" required pattern="[A-Za-z0-9_\-]+" maxlength="60" value={v('key')} list={suggestedKeys.length ? fid('keys') : undefined} />
+    {suggestedKeys.length > 0 && <datalist id={fid('keys')}>{suggestedKeys.map((k) => <option value={k} />)}</datalist>}
+  </div>
+  <div>
+    <label for={fid('sourceId')}>Cites <span class="hint">Pick from the source library, or leave empty for a commentary note.</span></label>
+    <select id={fid('sourceId')} name="sourceId">
+      <option value="">No source (commentary only)</option>
+      {sources.map((s) => <option value={s.id} selected={String(s.id) === v('sourceId')}>{s.authors ? `${s.authors} — ` : ''}{s.title} ({s.kind})</option>)}
+    </select>
+  </div>
+  <div>
+    <label for={fid('locator')}>Locator <span class="hint">Page, folio, chapter…</span></label>
+    <input id={fid('locator')} name="locator" value={v('locator')} dir="auto" />
+  </div>
+</div>
+<div>
+  <label for={fid('quote')}>Quotation <span class="hint">Optional, from the source.</span></label>
+  <input id={fid('quote')} name="quote" value={v('quote')} lang={lang} dir="auto" />
+</div>
+<div>
+  <label for={fid('text')}>Commentary</label>
+  <textarea id={fid('text')} name="text" class="short" lang={lang} dir="auto">{v('text')}</textarea>
+</div>
+
+<style>
+  .short {
+    min-height: calc(var(--space-8) * 1.5);
+  }
+</style>

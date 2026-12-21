@@ -1,0 +1,83 @@
+---
+import { env } from 'cloudflare:workers';
+import { z } from 'zod';
+import AdminLayout from '../../../../layouts/AdminLayout.astro';
+import PostTabs from '../../../../components/admin/PostTabs.astro';
+import NoteIntegrity from '../../../../components/admin/NoteIntegrity.astro';
+import NoteFields from '../../../../components/admin/NoteFields.astro';
+import { adminRoutes } from '../../../../config/routes';
+import { createDb } from '../../../../db/client';
+import { getPost } from '../../../../db/queries/admin/posts';
+import { createNote, deleteNote, listSources, updateNote } from '../../../../db/queries/admin/citations';
+import { numberNotes } from '../../../../domain/citations';
+import { action, handlePost, id } from '../../../../server/forms';
+import { noteSchema } from '../../../../server/schemas/citations';
+
+export const prerender = false;
+
+const postId = id.safeParse(Astro.params.id);
+const db = createDb(env.DB);
+const found = postId.success ? await getPost(db, postId.data) : null;
+if (!found) return new Response('Post not found', { status: 404 });
+const { post } = found;
+
+const result = await handlePost(Astro.request, Astro.url, {
+  create: action(noteSchema, 'Note added.', async (input) => void (await createNote(db, { ...input, postId: post.id }))),
+  update: action(noteSchema.and(z.object({ noteId: id })), 'Note saved.', async ({ noteId, ...input }) => void (await updateNote(db, post.id, noteId, input))),
+  delete: action(z.object({ noteId: id }), 'Note deleted.', async ({ noteId }) => deleteNote(db, post.id, noteId)),
+});
+if (result instanceof Response) return result;
+if (result) Astro.response.status = 422;
+
+const library = (await listSources(db)).map((s) => s.source);
+const { numbered, missing, unused } = numberNotes(post.body, found.notes.map((n) => n.note));
+// Referenced notes in reading order, then the ones the text never uses.
+const ordered = [...numbered.map((n) => ({ note: n, number: n.number as number | null })), ...unused.map((n) => ({ note: n, number: null }))];
+// After a failed submit, refill the form that was sent.
+const sentFor = (noteId: number | null) => (result && (Number(result.values.noteId) || null) === noteId ? result.values : null);
+---
+<AdminLayout title={`Notes: ${post.title}`} formError={result}>
+  <PostTabs post={post} />
+  <NoteIntegrity postId={post.id} body={post.body} noteKeys={found.notes.map((n) => n.note.key)} />
+  <p class="muted">Readers see notes numbered by first reference in the text. Sources come from the <a href={adminRoutes.sources()}>source library</a>.</p>
+
+  <section aria-labelledby="add-note-heading">
+    <h2 id="add-note-heading">Add a note</h2>
+    <form method="post" class="stack">
+      <NoteFields idPrefix="new-note" values={sentFor(null) ?? { key: missing[0] ?? '' }} sources={library} suggestedKeys={missing} lang={post.lang} />
+      <button name="intent" value="create">Add note</button>
+    </form>
+  </section>
+
+  <section aria-labelledby="notes-heading">
+    <h2 id="notes-heading">Notes ({ordered.length})</h2>
+    {ordered.length === 0 && <p class="muted">No notes yet.</p>}
+    {ordered.map(({ note, number }) => (
+      <article class="note" aria-labelledby={`note-${note.id}-title`}>
+        <h3 id={`note-${note.id}-title`}>{number === null ? 'Unused' : `Note ${number}`}: <code>{note.key}</code></h3>
+        <form method="post" class="stack">
+          <input type="hidden" name="noteId" value={note.id} />
+          <NoteFields idPrefix={`note-${note.id}`} values={sentFor(note.id) ?? note} sources={library} lang={post.lang} />
+          <button name="intent" value="update">Save note</button>
+        </form>
+        <details class="confirm">
+          <summary>Delete note <code>{note.key}</code>…</summary>
+          <form method="post">
+            <input type="hidden" name="noteId" value={note.id} />
+            <button name="intent" value="delete" class="danger">Delete permanently</button>
+          </form>
+        </details>
+      </article>
+    ))}
+  </section>
+</AdminLayout>
+
+<style>
+  .note {
+    padding-block: var(--space-4);
+    border-block-end: var(--border-width) solid var(--color-border);
+  }
+  .note details {
+    margin-block-start: var(--space-3);
+  }
+</style>

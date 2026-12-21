@@ -1,0 +1,80 @@
+---
+import { env } from 'cloudflare:workers';
+import { z } from 'zod';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import SourceFields from '../../../components/admin/SourceFields.astro';
+import { adminRoutes } from '../../../config/routes';
+import { createDb } from '../../../db/client';
+import { createSource, deleteSource, listSources, updateSource } from '../../../db/queries/admin/citations';
+import { action, handlePost, id } from '../../../server/forms';
+import { sourceSchema } from '../../../server/schemas/citations';
+
+export const prerender = false;
+
+const db = createDb(env.DB);
+const result = await handlePost(Astro.request, Astro.url, {
+  create: action(sourceSchema, 'Source added.', async (input) => void (await createSource(db, input))),
+  update: action(sourceSchema.extend({ sourceId: id }), 'Source saved.', async ({ sourceId, ...input }) => {
+    await updateSource(db, sourceId, input);
+    return adminRoutes.sources();
+  }),
+  delete: action(z.object({ sourceId: id }), 'Source deleted.', async ({ sourceId }) => {
+    await deleteSource(db, sourceId);
+    return adminRoutes.sources();
+  }),
+});
+if (result instanceof Response) return result;
+if (result) Astro.response.status = 422;
+
+const library = await listSources(db);
+// ?edit=<id> opens that source in the form; after a failed submit, the form shows what was sent.
+const editId = Number(result ? result.values.sourceId : Astro.url.searchParams.get('edit')) || null;
+const editing = editId ? library.find((s) => s.source.id === editId)?.source : undefined;
+const formValues = result?.values ?? editing ?? {};
+---
+<AdminLayout title="Sources" formError={result}>
+  <h1>Sources</h1>
+  <p class="muted">The library every note cites from. A source that is still cited can't be deleted.</p>
+
+  <section aria-labelledby="source-form-heading">
+    <h2 id="source-form-heading">{editing ? `Edit: ${editing.title}` : 'Add a source'}</h2>
+    <form method="post" class="stack">
+      {editing && <input type="hidden" name="sourceId" value={editing.id} />}
+      <SourceFields values={formValues} />
+      <div class="row">
+        <button name="intent" value={editing ? 'update' : 'create'} class="shrink">{editing ? 'Save source' : 'Add source'}</button>
+        {editing && <a class="shrink" href={adminRoutes.sources()}>Cancel</a>}
+      </div>
+    </form>
+  </section>
+
+  <section aria-labelledby="library-heading">
+    <h2 id="library-heading">Library ({library.length})</h2>
+    <table>
+      <thead>
+        <tr><th scope="col">Source</th><th scope="col">Kind</th><th scope="col">Cited by</th><th scope="col">Actions</th></tr>
+      </thead>
+      <tbody>
+        {library.map(({ source, citations }) => (
+          <tr>
+            <td dir="auto">{source.authors && <>{source.authors}. </>}<cite>{source.title}</cite>{source.published && <>, {source.published}</>}</td>
+            <td>{source.kind}</td>
+            <td>{citations} {citations === 1 ? 'note' : 'notes'}</td>
+            <td>
+              <a href={`${adminRoutes.sources()}?edit=${source.id}`} aria-label={`Edit ${source.title}`}>Edit</a>
+              {citations === 0 && (
+                <details class="confirm">
+                  <summary aria-label={`Delete ${source.title}…`}>Delete…</summary>
+                  <form method="post">
+                    <input type="hidden" name="sourceId" value={source.id} />
+                    <button name="intent" value="delete" class="danger">Delete permanently</button>
+                  </form>
+                </details>
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </section>
+</AdminLayout>

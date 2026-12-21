@@ -3,6 +3,8 @@ export type DomainErrorCode =
   | 'duplicate_slug'
   | 'missing_publication_date'
   | 'invalid_note_key'
+  | 'duplicate_note_key'
+  | 'empty_note'
   | 'category_cycle'
   | 'category_in_use'
   | 'source_in_use'

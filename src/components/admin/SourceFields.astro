@@ -1,0 +1,46 @@
+---
+import { SOURCE_KINDS } from '../../db/schema';
+
+interface Props {
+  /** Current values: a stored source or a failed submission. */
+  values: Record<string, unknown>;
+}
+
+const { values } = Astro.props;
+const v = (name: string) => (values[name] == null ? '' : String(values[name]));
+const field = (name: string, label: string, hint?: string, type: 'text' | 'number' | 'url' | 'date' = 'text') => ({ name, label, hint, type });
+const fields = [
+  field('authors', 'Authors', 'As cited, e.g. "Gutas, Dimitri" or "Ibn Khaldūn".'),
+  field('title', 'Title'),
+  field('publisher', 'Publisher'),
+  field('published', 'Date as written', 'e.g. "c. 987 CE" or "1998".'),
+  field('year', 'Year (number)', 'For sorting; negative for BCE.', 'number'),
+  field('url', 'Link', 'http(s) only.', 'url'),
+  field('archiveUrl', 'Archived copy', 'e.g. a Wayback Machine link.', 'url'),
+  field('accessedAt', 'Accessed on', 'When an online source was last checked.', 'date'),
+];
+---
+<fieldset>
+  <legend>Kind</legend>
+  <div class="row">
+    {SOURCE_KINDS.map((k) => (
+      <label class="check shrink"><input type="radio" name="kind" value={k} checked={v('kind') ? v('kind') === k : k === 'primary'} required /> {k === 'primary' ? 'Primary (from the period)' : 'Secondary (later scholarship)'}</label>
+    ))}
+  </div>
+</fieldset>
+{fields.map((f) => (
+  <div>
+    <label for={`source-${f.name}`}>{f.label}{f.hint && <span class="hint">{f.hint}</span>}</label>
+    <input id={`source-${f.name}`} name={f.name} type={f.type} value={v(f.name)} required={f.name === 'title'} dir={f.type === 'text' ? 'auto' : undefined} />
+  </div>
+))}
+<div>
+  <label for="source-notes">Private notes <span class="hint">Never shown to readers.</span></label>
+  <textarea id="source-notes" name="notes" class="short" dir="auto">{v('notes')}</textarea>
+</div>
+
+<style>
+  .short {
+    min-height: calc(var(--space-8) * 1.5);
+  }
+</style>

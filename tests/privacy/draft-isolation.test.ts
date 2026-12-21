@@ -23,6 +23,12 @@ const probes: Record<keyof typeof publicQueries, () => Promise<unknown>> = {
     await publicQueries.listPublishedPostsInCategory(db, 5, { limit: 1000 }),
     await publicQueries.listPublishedPostsInCategory(db, 1, { limit: 1000 }),
   ],
+  // The canary is linked to post 1 (outgoing) and post 2 (incoming); its own connections must be empty too.
+  listPublishedConnections: async () => [
+    await publicQueries.listPublishedConnections(db, 1),
+    await publicQueries.listPublishedConnections(db, 2),
+    await publicQueries.listPublishedConnections(db, 4),
+  ],
 };
 
 describe('draft isolation', () => {

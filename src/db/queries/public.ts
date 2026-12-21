@@ -3,8 +3,9 @@
  * database through this module (enforced by tests/integration/draft-isolation.test.ts).
  */
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { alias, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../client';
-import { categories, notes, postCategories, posts, sources } from '../schema';
+import { categories, notes, postCategories, posts, relations, relationTypes, sources } from '../schema';
 
 const isPublished = eq(posts.status, 'published');
 
@@ -73,4 +74,27 @@ export function listPublishedPostsInCategory(db: Db, categoryId: number, { limit
     .orderBy(desc(posts.publishedAt), desc(posts.id))
     .limit(limit)
     .offset(offset);
+}
+
+/**
+ * Connections of a published post in both directions, each labelled from this post's side
+ * (outgoing: label, incoming: inverse label). Empty if this post is a draft; links to drafts are dropped.
+ * Group them for display with src/domain/connections.
+ */
+export async function listPublishedConnections(db: Db, postId: number) {
+  const here = alias(posts, 'here');
+  const side = (hereId: AnySQLiteColumn, otherId: AnySQLiteColumn, label: 'label' | 'inverseLabel') =>
+    db
+      .select({ relationId: relations.id, label: relationTypes[label], note: relations.note, post: postSummary })
+      .from(relations)
+      .innerJoin(relationTypes, eq(relations.typeId, relationTypes.id))
+      .innerJoin(here, and(eq(here.id, hereId), eq(here.status, 'published')))
+      .innerJoin(posts, and(eq(posts.id, otherId), isPublished))
+      .where(eq(hereId, postId));
+  // Not db.batch (see getPublishedPost).
+  const [outgoing, incoming] = await Promise.all([
+    side(relations.fromPostId, relations.toPostId, 'label'),
+    side(relations.toPostId, relations.fromPostId, 'inverseLabel'),
+  ]);
+  return [...outgoing, ...incoming];
 }

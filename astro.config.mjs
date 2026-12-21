@@ -25,6 +25,9 @@ export default defineConfig({
   adapter: cloudflare({
     // Optimize images at build time (sharp) instead of the Cloudflare Images binding (ADR-005).
     imageService: 'compile',
+    // Prerendered pages read D1 at build time. NAQSH_D1_STATE lets verify/CI build from a seeded throwaway
+    // database without touching the dev one (scripts/d1-local.ts uses the same variable).
+    persistState: process.env.NAQSH_D1_STATE ? { path: process.env.NAQSH_D1_STATE } : true,
   }),
   // Admin sessions live in D1 (ADR-002); turn off the adapter's default KV session store.
   session: false,

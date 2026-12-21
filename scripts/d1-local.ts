@@ -4,6 +4,7 @@
  *   seed     load src/db/seed.sql in one batch (development data only)
  *   reset    delete the local database, then migrate and seed
  * Run with: node --experimental-strip-types scripts/d1-local.ts <task>
+ * NAQSH_D1_STATE picks another state directory (verify/CI build from a throwaway seeded copy; see astro.config.mjs).
  */
 import { execFileSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
@@ -14,10 +15,11 @@ import { readStatements } from '../src/db/sql-files.ts';
 const { worker } = config();
 const binding = worker.env.DB;
 if (!binding.id) throw new Error('cloudflare.config.ts: the DB binding needs an id');
-const STATE = '.cloudflare/state/v3'; // where the Cloudflare Vite plugin (npm run dev) persists local resources
+const PERSIST = process.env.NAQSH_D1_STATE ?? '.cloudflare/state'; // where the Cloudflare Vite plugin (npm run dev) persists local resources
+const STATE = `${PERSIST}/v3`;
 
 /** Migrations go through `cf` so local and remote share the same d1_migrations bookkeeping. */
-const migrate = () => execFileSync('npx', ['cf', 'd1', 'migrations', 'apply', binding.id!, '--local'], { stdio: 'inherit' });
+const migrate = () => execFileSync('npx', ['cf', 'd1', 'migrations', 'apply', binding.id!, '--local', '--persist-to', PERSIST], { stdio: 'inherit' });
 
 /** `cf d1 query` has no local mode, so the seed opens the same persisted database through Miniflare. */
 async function seed() {

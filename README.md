@@ -10,10 +10,11 @@ npm ci            # install exact locked versions
 npm run dev       # dev server on the Cloudflare runtime (workerd) with a local D1 database
 npm run check     # type-check (astro check)
 npm test          # unit + local D1 integration + privacy tests
-npm run build     # production build → .cloudflare/output/
+npm run build     # production build → .cloudflare/output/ (pages are prerendered from your local D1)
+npm run build:seed  # the same, from a fresh seeded copy in .cloudflare/seed-state/ (what tests expect)
 npm run preview   # serve the production build locally
-npm run test:build  # check the build output (after npm run build)
-npm run test:e2e  # accessibility/E2E in Chromium (after build; first run: npx playwright install --no-shell chromium)
+npm run test:build  # check the build output (after npm run build:seed)
+npm run test:e2e  # accessibility/E2E in Chromium (after build:seed; first run: npx playwright install --no-shell chromium)
 npm run verify    # everything CI runs, in order
 ```
 

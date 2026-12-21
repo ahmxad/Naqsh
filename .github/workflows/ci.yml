@@ -45,8 +45,8 @@ jobs:
       - name: Unit, D1 integration and privacy tests
         run: npm test
 
-      - name: Build
-        run: npm run build
+      - name: Build from a freshly seeded local D1
+        run: npm run build:seed
 
       - name: Build output tests
         run: npm run test:build

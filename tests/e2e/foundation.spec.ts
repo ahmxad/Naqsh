@@ -3,8 +3,17 @@ import AxeBuilder from '@axe-core/playwright';
 import { routes } from '../../src/config/routes';
 import { site } from '../../src/config/site.config';
 
-// Public pages to audit; grows as pages ship (Phase 5).
-const pages = [routes.home()];
+// One URL per public template (seed data from `npm run build:seed`).
+const pages = [
+  routes.home(),
+  routes.articles(),
+  routes.article('mongol-siege-of-baghdad-1258'),
+  routes.article('house-of-wisdom-in-abbasid-baghdad'),
+  routes.article('ابن-خلدون-والمقدمة'),
+  routes.categories(),
+  routes.category(['history', 'islamic-world']),
+  '/this-page-does-not-exist',
+];
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 for (const path of pages) {
@@ -47,7 +56,8 @@ test('prefers-reduced-motion removes transitions', async ({ page }) => {
 test('Latin text uses Source Serif and Arabic text uses Noto Naskh (self-hosted)', async ({ page }) => {
   const fontRequests: string[] = [];
   page.on('request', (r) => { if (r.resourceType() === 'font') fontRequests.push(r.url()); });
-  await page.goto(routes.home());
+  // An article with no Arabic anywhere on the page (the home page lists an Arabic title).
+  await page.goto(routes.article('mongol-siege-of-baghdad-1258'));
 
   const loaded = () =>
     page.evaluate(async () => {

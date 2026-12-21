@@ -65,9 +65,18 @@ describe('production build', () => {
   });
 
   it('makes no third-party requests (fonts and assets are self-hosted)', () => {
+    // Requests come from src=, url() and <link> tags; <a href> and canonical/alternate links are not fetched.
+    const external = /^(?:https?:)?\/\//;
     for (const f of files.filter((f) => /\.(html|css)$/.test(f))) {
       const text = readFileSync(f, 'utf8');
-      expect(text, f).not.toMatch(/(?:src|href)="(?:https?:)?\/\/|url\(\s*['"]?(?:https?:)?\/\//);
+      const fetched = [
+        ...[...text.matchAll(/\ssrc="([^"]*)"/g)].map((m) => m[1]),
+        ...[...text.matchAll(/url\(\s*['"]?([^'")]*)/g)].map((m) => m[1]),
+        ...[...text.matchAll(/<link\b[^>]*>/g)]
+          .filter((m) => !/\srel="(?:canonical|alternate)"/.test(m[0]))
+          .map((m) => /\shref="([^"]*)"/.exec(m[0])?.[1] ?? ''),
+      ];
+      expect(fetched.filter((u) => external.test(u)), f).toEqual([]);
     }
   });
 

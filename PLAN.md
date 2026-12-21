@@ -1,6 +1,6 @@
 # PLAN.md — Naqsh Implementation Plan
 
-Status: **Phases 1–5 done. Next: Phase 6 — Admin Dashboard** (start only after the owner says go).
+Status: **Phases 1–6 done. Next: Phase 7 — Admin Authentication & Anonymous Likes** (start only after the owner says go).
 
 ## Progress
 
@@ -10,8 +10,8 @@ Status: **Phases 1–5 done. Next: Phase 6 — Admin Dashboard** (start only aft
 - [x] Phase 3 — Data layer, citations & nested taxonomy
 - [x] Phase 4 — Historical connections engine
 - [x] Phase 5 — Public blog UI & accessibility
-- [ ] Phase 6 — Admin dashboard ← **next**
-- [ ] Phase 7 — Admin authentication & anonymous likes
+- [x] Phase 6 — Admin dashboard
+- [ ] Phase 7 — Admin authentication & anonymous likes ← **next**
 - [ ] Phase 8 — Testing, security & optimization
 - [ ] Phase 9 — Deployment to Cloudflare Workers
 
@@ -117,7 +117,7 @@ Options:
 
 ## ADR-003 — Media storage
 
-**Status:** Accepted by default (repo-based media) — owner may still override before Phase 6
+**Status:** Accepted (owner, 2026-12-22): repo-based media committed through the GitHub API
 
 - **R2** free tier: 10 GB-month storage, 1M Class A, 10M Class B ops/month, free egress. Enabling R2 goes through a "checkout flow"; Cloudflare's docs read for this ADR don't state whether a card is required, and in practice it commonly asks for a payment method. **Treat as "may require a card" until the owner checks their dashboard.**
 - **Fallback (no card): media in the Git repository.** The admin "upload" commits the image to the repo via the GitHub API (fine-grained token scoped to this repo, stored as a secret); Astro optimizes it at build into responsive `srcset` images. Limits: 25 MiB per static asset, 20,000 assets per Worker version on Free (re-verify in Phase 6); GitHub recommends repos stay < 1 GB. Fine for an editorial blog with optimized images.
@@ -354,22 +354,30 @@ Items moved out of a finished phase appear unticked in the phase that now owns t
 - **Commits:** `feat(article): add editorial article layout`, `feat(citations): render footnotes and bibliography`, `feat(connections): add connections panel and previews`, `feat(taxonomy): add category browsing and breadcrumbs`, `feat(seo): add rss, sitemap and meta`, `perf(media): add responsive images and youtube facade`.
 
 ### Phase 6 — Admin Dashboard
-- [ ] **Phase 6 complete**
+- [x] **Phase 6 complete** (2026-12-22)
 - **Objectives:** effortless content management (behind a temporary dev-only guard until Phase 7).
 - **Tasks:**
-  - [ ] Schema + migration: presentation fields (layout, accent, cover style, theme) and `media` table
-  - [ ] Zod validation at every admin HTTP boundary
-  - [ ] Post list with filters
-  - [ ] Editor (Markdown): slug management, draft/publish, dates, cover
-  - [ ] Presentation controls with live preview and contrast check
-  - [ ] Source library, citation picker, footnote management (shows missing/unused notes)
-  - [ ] Media upload (repo-based per ADR-003) with required alt text; responsive images
-  - [ ] Connections UI: search post, pick type, connect/disconnect, view backlinks
-  - [ ] Category tree manager: create, rename, move, reorder, delete with safety prompts
-  - [ ] "Rebuild site" button + pending-changes indicator (Workers Builds deploy hook)
-  - [ ] `runWorkerFirst` for `/admin/*` and `/api/*` in `cloudflare.config.ts` (with `notFoundHandling: '404-page'` the assets layer answers unmatched paths)
-  - [ ] Admin note editor: warn when a body references a missing note (public pages render it as literal `[^key]`)
-  - [ ] Tests: E2E create → cite → categorize → connect → publish → visible; keyboard access
+  - [x] Schema + migration: presentation fields (layout, accent, cover style, theme) and `media` table
+  - [x] Zod validation at every admin HTTP boundary
+  - [x] Post list with filters
+  - [x] Editor (Markdown): slug management, draft/publish, dates, cover
+  - [x] Presentation controls with live preview and contrast check
+  - [x] Source library, citation picker, footnote management (shows missing/unused notes)
+  - [x] Media upload (repo-based per ADR-003) with required alt text; responsive images
+  - [x] Connections UI: search post, pick type, connect/disconnect, view backlinks
+  - [x] Category tree manager: create, rename, move, reorder, delete with safety prompts
+  - [x] "Rebuild site" button + pending-changes indicator (Workers Builds deploy hook)
+  - [x] `runWorkerFirst` for `/admin/*` and `/api/*` in `cloudflare.config.ts` (with `notFoundHandling: '404-page'` the assets layer answers unmatched paths)
+  - [x] Admin note editor: warn when a body references a missing note (public pages render it as literal `[^key]`)
+  - [x] Tests: E2E create → cite → categorize → connect → publish → visible; keyboard access
+- **Notes:**
+  - Guard: until Phase 7, `src/middleware.ts` answers every `/admin` path with 404 outside `astro dev` (E2E-tested on the build). `runWorkerFirst: ['/admin', '/admin/*']` sends those paths to the Worker.
+  - Admin pages are plain HTML forms that post to themselves (no `/api` yet, works without JS). Each form names an `intent`, validated by a Zod schema (`src/server/forms.ts`, `src/server/schemas/`), then redirects (303) with a notice. Astro's default `checkOrigin` rejects cross-site posts. Admin queries live in `src/db/queries/admin/` (one file per domain).
+  - Presentation: `layout` (standard | centered), `accent` (lapis | madder | malachite | tyrian), `theme` (auto | light | dark), `cover_style` (banner | inset); migration `0004` adds the columns in place (drizzle-kit's table rebuild was rewritten). Color tokens now use `light-dark()`, so `data-theme` forces a scheme and `data-accent` swaps the accent. "Validated before saving" = only enum values can be stored, and CI checks every accent's contrast in both schemes. The editor has a live sample; the Preview tab renders the saved post (drafts too) through the same `ArticleView` as the public page.
+  - Media (owner chose GitHub-API commits, ADR-003): uploads are checked by their leading bytes (JPEG/PNG/WebP/AVIF; no SVG), need alt text, get a content-addressed path `src/assets/media/<year>/<name>-<hash>.<ext>`, and are committed to `main` before the library row is stored. Locally, `git pull` makes the file visible. Covers render as a responsive `<picture>` (AVIF/WebP/JPEG, 480–1600w). Inline body images are still plain `<img>` (`shortcut:` in `markdown.ts`). Upload CPU time on the deployed Worker is checked in Phase 9.
+  - Rebuild: successful admin posts mark content changed (middleware); "Rebuild site" POSTs to `DEPLOY_HOOK_URL` (secret, created in Phase 9) and records the request in `site_status`.
+  - Admin E2E runs in a Playwright `admin` project against `astro dev` on a throwaway seeded D1 (dev renders public pages on demand). Dev caches `getStaticPaths`, so a slug requested while still a draft keeps 404ing in dev until restart. Production rebuilds aren't affected.
+  - Seed post 5 (Samarkand) carries every presentation override and the placeholder cover, so build, axe and visual tests cover them.
 - **Deliverables:** `/admin` fully functional against local D1.
 - **Depends on:** Phases 3–5.
 - **Acceptance:** E2E: create draft → add citations, category, connection → publish → appears on rebuilt public site; drafts never appear; admin UI keyboard accessible; all inputs Zod-validated server-side.
@@ -383,7 +391,7 @@ Items moved out of a finished phase appear unticked in the phase that now owns t
   - [ ] Schema + migration: `sessions`, `login_attempts`, `likes`
   - [ ] Login, sessions (rotation, idle + absolute expiry), logout, revoke-all
   - [ ] Login rate limit and lockout
-  - [ ] Middleware guard + per-handler session checks; CSRF origin checks
+  - [ ] Replace the dev-only 404 guard in `src/middleware.ts` with the session guard; re-check the session in every admin page's POST handling and in `src/pages/admin/rebuild.ts`; CSRF origin checks
   - [ ] Security headers and CSP (`frame-src https://www.youtube-nocookie.com` for video facades)
   - [ ] Likes endpoint: Turnstile, salted voter hash, unique constraint, per-IP rate limit
   - [ ] Like button island (progressive enhancement, `aria-pressed`, live region)

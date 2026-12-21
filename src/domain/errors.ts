@@ -11,6 +11,10 @@ export type DomainErrorCode =
   | 'self_relation'
   | 'duplicate_relation'
   | 'invalid_relation_type'
+  | 'upload_failed'
+  | 'unsupported_image'
+  | 'duplicate_media'
+  | 'missing_alt'
   | 'not_found';
 
 /** An expected, user-correctable failure (the admin UI shows `message`). */

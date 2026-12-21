@@ -175,6 +175,7 @@ Recommendation: start with **repo-based media** (zero risk to the $0 rule); swit
 - D1: 5M reads/day, 100k writes/day, 500 MB/DB, 5 GB total, 50 queries per invocation.
 - Turnstile: free, unlimited challenges, 20 widgets.
 - R2 (if approved): 10 GB-month, 1M Class A, 10M Class B/month.
+- GitHub REST API (media uploads, ADR-003): 5,000 requests/hour per token; content creation ≤ 80/min and ≤ 500/hour. Files over 100 MiB are blocked; repos ideally < 1 GB (2026-12-22). Uploads are capped at 10 MB each.
 
 ---
 
@@ -419,6 +420,7 @@ Items moved out of a finished phase appear unticked in the phase that now owns t
   - [ ] Apply remote migrations; set secrets
   - [ ] Connect the GitHub repo via Workers Builds; create the deploy hook
   - [ ] Production and preview environments (preview uses a separate D1 database)
+  - [ ] Measure a media upload's CPU time on the deployed Worker (free plan: 10 ms CPU/request; hashing and base64 of a large image may exceed it). If it does, lower `MAX_UPLOAD_BYTES` or upload from local dev
   - [ ] Post-deploy smoke test workflow (no secrets)
   - [ ] Runbook in `docs/operations.md`, including Time Travel restore
   - [ ] Check usage dashboards after 48 h

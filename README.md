@@ -27,6 +27,8 @@ In a non-interactive shell, `astro dev` runs in the background; stop it with `np
   - `npm run db:migrate:local` / `npm run db:seed:local` — run one step
   - After editing `src/db/schema.ts`: `npm run db:generate`, then `npm run db:migrate:local`
 - Local secrets go in `.dev.vars` (git-ignored). Never commit secrets.
+- Admin dashboard: `npm run dev`, then open `/admin/`. It only exists under `astro dev` until login ships (Phase 7); production builds answer 404.
+- Media uploads commit images to this repo through the GitHub API. To enable them, create a fine-grained token (GitHub → Settings → Developer settings → Fine-grained tokens) with access to this repository only and **Contents: Read and write**, then add `GITHUB_MEDIA_TOKEN=<token>` to `.dev.vars` and restart `npm run dev`. Each upload is a commit on `main`: run `git pull` to see the image locally.
 - Bindings (D1, vars) are declared in `cloudflare.config.ts`.
 - Design tokens live in `src/styles/tokens.css`; site copy in `src/config/`. While `npm run dev` runs, `/styleguide` shows every token.
 

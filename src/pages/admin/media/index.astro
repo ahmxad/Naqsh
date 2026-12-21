@@ -1,0 +1,101 @@
+---
+import { env } from 'cloudflare:workers';
+import { Image } from 'astro:assets';
+import { z } from 'zod';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { createDb } from '../../../db/client';
+import { deleteMedia, listMedia, updateMediaAlt } from '../../../db/queries/admin/media';
+import { action, handlePost, id } from '../../../server/forms';
+import { githubTarget, MAX_UPLOAD_BYTES, uploadMedia } from '../../../server/github-media';
+import { loadMediaImage } from '../../../server/media-files';
+import { altSchema, uploadSchema } from '../../../server/schemas/media';
+
+export const prerender = false;
+
+const db = createDb(env.DB);
+const target = githubTarget(env);
+const result = await handlePost(Astro.request, Astro.url, {
+  upload: action(uploadSchema, 'Image committed to the repository. Pull it locally to see it here; the next build publishes it.', async ({ file, alt }) =>
+    void (await uploadMedia(db, target, file, alt)),
+  ),
+  alt: action(altSchema, 'Alt text saved.', async ({ mediaId, alt }) => void (await updateMediaAlt(db, mediaId, alt))),
+  delete: action(z.object({ mediaId: id }), 'Image removed from the library.', ({ mediaId }) => deleteMedia(db, mediaId)),
+});
+if (result instanceof Response) return result;
+if (result) Astro.response.status = 422;
+
+const library = await Promise.all((await listMedia(db)).map(async (m) => ({ ...m, image: await loadMediaImage(m.media.path) })));
+const sentAlt = typeof result?.values.alt === 'string' && result.values.intent === 'upload' ? result.values.alt : '';
+---
+<AdminLayout title="Media" formError={result}>
+  <h1>Media</h1>
+  <p class="muted">Images are committed to the repository and optimized into responsive images when the site is built.</p>
+
+  <section aria-labelledby="upload-heading">
+    <h2 id="upload-heading">Upload an image</h2>
+    {!target && (
+      <p class="form-error">Uploads are not configured. Create a fine-grained GitHub token for this repository only (Contents: read and write) and add it to <code>.dev.vars</code> as <code>GITHUB_MEDIA_TOKEN</code>; see the README.</p>
+    )}
+    <form method="post" enctype="multipart/form-data" class="stack">
+      <div>
+        <label for="file">Image <span class="hint">JPEG, PNG, WebP or AVIF, up to {MAX_UPLOAD_BYTES / 1024 / 1024} MB. Use the largest size you have; smaller copies are made at build.</span></label>
+        <input id="file" name="file" type="file" accept="image/jpeg,image/png,image/webp,image/avif" required />
+      </div>
+      <div>
+        <label for="alt">Alt text <span class="hint">Describe what the image shows for people who can't see it. Required.</span></label>
+        <input id="alt" name="alt" required maxlength="300" value={sentAlt} dir="auto" />
+      </div>
+      <button name="intent" value="upload" disabled={!target}>Upload and commit</button>
+    </form>
+  </section>
+
+  <section aria-labelledby="library-heading">
+    <h2 id="library-heading">Library ({library.length})</h2>
+    {library.length === 0 && <p class="muted">No images yet.</p>}
+    <ul class="grid">
+      {library.map(({ media, coverUses, image }) => (
+        <li>
+          {image ? (
+            <Image src={image} alt="" width={320} />
+          ) : (
+            <p class="muted">Not in this checkout yet: run <code>git pull</code>.</p>
+          )}
+          <p class="muted path">{media.path}{coverUses > 0 && <> · cover of {coverUses} {coverUses === 1 ? 'post' : 'posts'}</>}</p>
+          <form method="post" class="stack">
+            <input type="hidden" name="mediaId" value={media.id} />
+            <div>
+              <label for={`alt-${media.id}`}>Alt text</label>
+              <input id={`alt-${media.id}`} name="alt" required maxlength="300" value={media.alt} dir="auto" />
+            </div>
+            <button name="intent" value="alt" class="secondary">Save alt text</button>
+          </form>
+          <details class="confirm">
+            <summary>Remove…</summary>
+            <form method="post" class="stack">
+              <input type="hidden" name="mediaId" value={media.id} />
+              <p>{coverUses > 0 ? `${coverUses} ${coverUses === 1 ? 'post' : 'posts'} will lose this cover. ` : ''}The file stays in the repository.</p>
+              <button name="intent" value="delete" class="danger">Remove from library</button>
+            </form>
+          </details>
+        </li>
+      ))}
+    </ul>
+  </section>
+</AdminLayout>
+
+<style>
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(calc(var(--sidebar-width) * 1.1), 1fr));
+    gap: var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .grid :global(img) {
+    border-radius: var(--radius-sm);
+  }
+  .path {
+    overflow-wrap: anywhere;
+  }
+</style>

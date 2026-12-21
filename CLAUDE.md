@@ -168,7 +168,7 @@ Accessibility (WCAG 2.2 AA):
 - Conventional commits: `type(scope): summary` — types `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `perf`, `style`, `build`, `ci`.
 - Atomic commits: one logical change each. Never mix unrelated features.
 - Commit and push after every meaningful, verified change.
-- Before pushing: `git fetch` and confirm `origin/main` has not moved unexpectedly.
+- Before pushing: `git fetch` and confirm `origin/main` has not moved unexpectedly. Dashboard media uploads (`chore(media): add src/assets/media/…`, ADR-003) are expected commits: pull them, don't report them.
 - **Never** force-push, rebase published history, `reset --hard` over user work, or amend pushed commits.
 - If the working tree is dirty with unknown changes, the branch is unexpected, or the remote has unreviewed commits: **stop and report**.
 - Never commit `.dev.vars`, `.env*`, `.wrangler/`, `.cloudflare/`, `.astro/`, `node_modules/`, or build output (`.cloudflare/output/`).

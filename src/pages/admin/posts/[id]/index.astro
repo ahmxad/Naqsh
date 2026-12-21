@@ -45,7 +45,7 @@ const result = await handlePost(Astro.request, Astro.url, {
 if (result instanceof Response) return result;
 if (result) Astro.response.status = 422;
 
-const [categories, media] = await Promise.all([listCategories(db), listMedia(db)]);
+const [categories, library] = await Promise.all([listCategories(db), listMedia(db)]);
 // After a failed submit, refill the form with what was sent rather than what is stored.
 const sent = result?.values ?? {};
 const text = (name: string, stored: string | null) => (typeof sent[name] === 'string' ? sent[name] : (stored ?? ''));
@@ -97,7 +97,7 @@ const isPublished = post.status === 'published';
       <input id="publishedOn" name="publishedOn" type="date" value={text('publishedOn', post.publishedAt?.toISOString().slice(0, 10) ?? null)} />
     </div>
     <CategoryCheckboxes categories={categories} checked={checked} />
-    <PresentationFields values={presentation} media={media} />
+    <PresentationFields values={presentation} media={library.map((m) => m.media)} />
     <div class="row actions">
       <button name="intent" value="save" class="shrink">Save</button>
       {isPublished ? (

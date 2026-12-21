@@ -11,6 +11,10 @@ export default defineConfig(() => ({
     assets: { notFoundHandling: '404-page', runWorkerFirst: ['/admin', '/admin/*'] },
     env: {
       DB: bindings.d1({ name: 'naqsh', id: '5f0c7a3e-2b1d-4c8e-9a6f-1d2e3f4a5b6c' }),
+      // Media uploads commit images to this repo (ADR-003, src/server/github-media.ts).
+      GITHUB_REPO: bindings.text('ahmxad/Naqsh'),
+      GITHUB_BRANCH: bindings.text('main'),
+      GITHUB_MEDIA_TOKEN: bindings.secret(),
     },
   },
 }));

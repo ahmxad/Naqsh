@@ -71,7 +71,8 @@ export function renderBody(markdown: string, options: BodyOptions): RenderedBody
         if (!SAFE_HREF.test(href)) return text;
         return `<a href="${escapeHtml(href)}"${title ? ` title="${escapeHtml(title)}"` : ''}>${text}</a>`;
       },
-      // shortcut: same-origin images only, without width/height; media handling (Phase 6) adds dimensions and srcset.
+      // shortcut: same-origin images only, without width/height or srcset (covers are responsive, see ArticleCover);
+      // when articles need inline figures, resolve a `media:<id>` URL to a responsive image at build.
       image({ href, text }) {
         return href.startsWith('/') && !href.startsWith('//')
           ? `<img src="${escapeHtml(href)}" alt="${escapeHtml(text)}" loading="lazy" decoding="async">`

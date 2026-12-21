@@ -1,0 +1,18 @@
+export type DomainErrorCode =
+  | 'invalid_slug'
+  | 'invalid_note_key'
+  | 'category_cycle'
+  | 'category_in_use'
+  | 'source_in_use'
+  | 'not_found';
+
+/** An expected, user-correctable failure (the admin UI shows `message`). */
+export class DomainError extends Error {
+  constructor(
+    readonly code: DomainErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'DomainError';
+  }
+}

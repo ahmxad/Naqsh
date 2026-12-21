@@ -1,6 +1,21 @@
 # PLAN.md — Naqsh Implementation Plan
 
-Status: **Phase 1 in progress** (Phase 0 approved 2026-12-21).
+Status: **Phases 1–3 done. Next: Phase 4 — Historical Connections Engine** (start only after the owner says go).
+
+## Progress
+
+- [x] Phase 0 — Planning & documentation
+- [x] Phase 1 — Environment setup, testing architecture & CI
+- [x] Phase 2 — Design tokens & foundation
+- [x] Phase 3 — Data layer, citations & nested taxonomy
+- [ ] Phase 4 — Historical connections engine ← **next**
+- [ ] Phase 5 — Public blog UI & accessibility
+- [ ] Phase 6 — Admin dashboard
+- [ ] Phase 7 — Admin authentication & anonymous likes
+- [ ] Phase 8 — Testing, security & optimization
+- [ ] Phase 9 — Deployment to Cloudflare Workers
+
+Per-task checklists are under each phase in [Phases](#phases).
 Conventions and rules: see [`CLAUDE.md`](./CLAUDE.md).
 Free-tier facts below were checked against official docs on **2026-12-21**. Re-check before relying on them.
 
@@ -233,80 +248,166 @@ Recommended ruleset on `main`, to be applied by the owner (or by Claude with exp
 ## Phases
 
 Each phase ends with: all checks green, acceptance criteria met, commits pushed, and a stop for owner review.
+Tick a task (`- [x]`) in the same commit that completes it; tick the phase when its acceptance criteria pass and CI is green.
+Items moved out of a finished phase appear unticked in the phase that now owns them.
 
 ### Phase 1 — Environment Setup & Final Architecture
-- **Status:** done 2026-12-21, including the testing architecture and CI (see Testing strategy). Notes: build output is `.cloudflare/output/` (not `dist/`); local D1 state is `.cloudflare/state/`, so Phase 3 must point Wrangler's local migrations at the same state; `npm audit` shows 5 moderate advisories in Astro's build-time `svgo`/`css-what` chain with no non-breaking fix yet — recheck in Phase 8.
+- [x] **Phase 1 complete** (2026-12-21)
 - **Objectives:** working skeleton with the decided stack; no features.
-- **Tasks:** confirm ADR decisions; re-verify versions; minimal Astro project, add adapter, Wrangler, TypeScript strict, Vitest; `cloudflare.config.ts` with D1 binding; `.gitignore` (`.dev.vars`, `.wrangler`, `dist`); `npm run check` script; local D1 database (remote one created in Phase 9, needs the owner's `wrangler login`); README dev instructions.
-- **Deliverables:** `npm run dev` serves a placeholder page locally on the Cloudflare runtime; `npm run check` passes.
-- **Depends on:** Phase 0 approval + answers to decisions.
+- **Tasks:**
+  - [x] Confirm ADR decisions (ADR-001…005; defaults adopted for auth, media, body format)
+  - [x] Re-verify dependency versions (`npm view`) and pin exact versions
+  - [x] Minimal Astro 7 project with `@astrojs/cloudflare`, Wrangler, `cf`, strict TypeScript, Vitest
+  - [x] `cloudflare.config.ts` with the D1 binding (adapter v15 ignores `wrangler.toml`)
+  - [x] `.gitignore` for secrets and local state (`.dev.vars*`, `.env*`, `.wrangler/`, `.cloudflare/`, `.astro/`)
+  - [x] `npm run check` / `npm test` / `npm run verify` scripts
+  - [x] Local D1 database working under `astro dev`
+  - [x] README local development guide
+  - [x] Testing architecture: unit, D1 integration (Miniflare), privacy and build-output suites
+  - [x] GitHub Actions CI (SHA-pinned actions, no secrets) + Dependabot
+  - [x] Branch ruleset `protect-main` (no force-push, no deletion)
+- **Notes:** build output is `.cloudflare/output/` (not `dist/`); `npm audit` shows 5 moderate advisories in Astro's build-time `svgo`/`css-what` chain with no non-breaking fix — recheck in Phase 8.
 - **Acceptance:** fresh clone → `npm ci && npm run verify` succeeds; CI green on GitHub; no secrets in repo.
-- **Commits:** `chore(init): scaffold astro project with cloudflare adapter`, `chore(tooling): add typescript strict, vitest and check script`, `chore(db): configure d1 binding`, `docs(readme): add local development guide`.
 
 ### Phase 2 — Design Tokens & Foundation
-- **Status:** done 2026-12-21. Notes: no breakpoint tokens (CSS variables can't be used in `@media`; layouts are intrinsic); `features.ts` deferred until the first real flag exists; fonts are Source Serif 4 (Latin, upright + italic) and Noto Naskh Arabic (Arabic only, via `unicode-range`), self-hosted from pinned npm packages with no preload; Lighthouse moves to Phase 5 (axe + keyboard + reflow tests cover the shell now); the magic-value check is a unit test (`tests/unit/no-magic-values.test.ts`), not a separate lint tool.
+- [x] **Phase 2 complete** (2026-12-21)
 - **Objectives:** the visual system and config sources of truth.
-- **Tasks:** `tokens.css` (color, type scale, spacing, radius, shadow, motion, breakpoints, z-index; reduced-motion overrides); `global.css`; self-hosted OFL fonts (subset); `site.config.ts`, `routes.ts`, `navigation.ts`, `features.ts`; base layout (skip link, header, footer, landmarks); a check script that fails on raw hex/px/ms outside `tokens.css`.
-- **Deliverables:** styled empty shell; style guide page (dev-only) showing tokens.
-- **Depends on:** Phase 1.
-- **Acceptance:** changing one token/config value changes it everywhere; magic-value check passes; axe clean; Lighthouse a11y 100 on shell.
-- **Commits:** `feat(tokens): establish centralized design tokens`, `feat(config): add site, routes, navigation and feature config`, `feat(layout): add accessible base layout`, `build(lint): forbid magic values outside tokens`.
+- **Tasks:**
+  - [x] `tokens.css`: color (light + dark), type scale, spacing, shape, motion, layers; reduced-motion overrides
+  - [x] `global.css` consuming tokens only
+  - [x] Self-hosted OFL fonts: Source Serif 4 (Latin, upright + italic), Noto Naskh Arabic (Arabic only)
+  - [x] `site.config.ts`, `routes.ts`, `navigation.ts`
+  - [x] Base layout: skip link, header, main, footer landmarks
+  - [x] Magic-value check (unit test) for raw colors/lengths/durations/fonts outside `tokens.css`
+  - [x] Dev-only style guide at `/styleguide`
+  - [x] Tests: token contrast (WCAG AA, both schemes), axe light/dark, keyboard skip link, focus ring, 320px reflow, reduced motion, font stack
+- **Notes:** no breakpoint tokens (CSS variables can't be used in `@media`; layouts are intrinsic); `features.ts` is created with the first real flag; Lighthouse moved to Phase 5.
+- **Acceptance:** changing one token/config value changes it everywhere; magic-value check passes; axe clean.
 
 ### Phase 3 — Data Layer, Citations & Nested Taxonomy
-- **Status:** done 2026-12-21. Notes: citations and footnotes are one `notes` table (a note cites a source and/or carries commentary), referenced in Markdown as `[^key]` with numbers derived from first reference; fact-vs-interpretation marking lives in the Markdown and is rendered in Phase 5; the bibliography is derived from cited sources (no separate uncited list yet); presentation fields and media move to Phase 6 with the editor that uses them; migrations are generated by drizzle-kit and applied by `cf d1 migrations apply` (local and remote share the same bookkeeping); `cf d1 query` has no local mode, so the dev seed is loaded through Miniflare into the same `.cloudflare/state`; the DB binding has a placeholder local `id` until the real database is created in Phase 9; drizzle-orm 0.45.4's D1 `batch()` mis-maps joined selects with shared column names, so reads run in parallel instead (writes may still batch).
-- **Objectives:** schema, migrations, and query modules for posts, categories, sources, citations, media.
-- **Tasks:** `schema.ts` + migrations; seed script with realistic sample history content; domain logic: slugify, category tree builder, breadcrumb path, cycle detection, citation/footnote numbering, fact vs interpretation; query modules (published-only public queries separated from admin queries).
-- **Deliverables:** migrated local D1 with seed data; tested query layer.
-- **Depends on:** Phase 1 (Phase 2 not required).
-- **Acceptance:** unit tests for all domain logic; integration tests prove: unlimited nesting works, cycles rejected, deleting a category doesn't orphan posts silently, public queries never return drafts.
-- **Commits:** `feat(schema): implement historical content schema`, `feat(taxonomy): add self-referencing category tree`, `feat(citations): add sources, citations and footnote numbering`, `test(db): cover taxonomy and draft isolation`.
+- [x] **Phase 3 complete** (2026-12-21)
+- **Objectives:** schema, migrations, and query modules for posts, categories, sources and citations.
+- **Tasks:**
+  - [x] `schema.ts`: posts, categories, post_categories, sources, notes (citations + footnotes) with constraints
+  - [x] First migration via drizzle-kit; applied with `cf d1 migrations apply --local`
+  - [x] Development seed with realistic history content and a canary draft
+  - [x] Domain: slugify (Unicode/Arabic), category tree, breadcrumbs, subtree, cycle detection
+  - [x] Domain: `[^key]` note references, numbering, missing/unused detection, primary/secondary bibliography
+  - [x] Queries: published-only `public.ts`, validated `admin.ts` mutations with `DomainError`s
+  - [x] Local DB scripts: `db:migrate:local`, `db:seed:local`, `db:reset:local`, `db:generate`, `db:drift`
+  - [x] Tests: migrations/constraints, seed integrity, deep nesting, cycles, restrict/cascade rules, draft-isolation canary
+  - [x] CI fails on schema drift
+- **Notes:** fact-vs-interpretation is marked in Markdown and rendered in Phase 5; bibliography is derived from cited sources; `cf d1 query` has no local mode, so the seed loads through Miniflare; the DB binding has a placeholder local `id` until Phase 9; drizzle-orm 0.45.4's D1 `batch()` mis-maps joined selects, so reads use `Promise.all`.
+- **Acceptance:** unit tests for all domain logic; integration tests prove unlimited nesting, rejected cycles, no silent orphans, and no drafts in public queries.
 
 ### Phase 4 — Historical Connections Engine
+- [ ] **Phase 4 complete**
 - **Objectives:** typed, stored-once, bidirectional relationships.
-- **Tasks:** `relation_types` seed; normalization for symmetric types; connect/disconnect/change-type queries; backlink derivation; grouped "connections" view model per post (outgoing + incoming with correct labels).
-- **Deliverables:** `src/domain/connections.ts` + `src/db/queries/connections.ts`.
+- **Tasks:**
+  - [ ] Schema + migration: `relation_types` (key, label, inverse label, symmetric) and `relations` (unique, no self-links, cascade with posts)
+  - [ ] Seed relation types: related event, predecessor ↔ consequence, related person, related civilization, contrasting account
+  - [ ] Domain: normalize symmetric pairs so A–B is stored once regardless of direction
+  - [ ] Admin queries: connect, disconnect, change type
+  - [ ] Public queries: outgoing + incoming connections with correct labels, published posts only (add draft-isolation probes)
+  - [ ] Grouped "connections" view model per post
+  - [ ] Tests for every acceptance criterion below
+- **Deliverables:** `src/domain/connections.ts` + connection queries.
 - **Depends on:** Phase 3.
-- **Acceptance:** tests: A→B predecessor shows on B as consequence; symmetric A–B stored once regardless of direction; duplicates rejected; self-links rejected; deleting a post removes its relations; adding a relation type needs no migration.
+- **Acceptance:** A→B predecessor shows on B as consequence; symmetric A–B stored once regardless of direction; duplicates rejected; self-links rejected; deleting a post removes its relations; adding a relation type needs no migration; connections to drafts never appear publicly.
 - **Commits:** `feat(connections): add relation types and normalized storage`, `feat(connections): derive backlinks with inverse labels`, `test(connections): cover symmetry, duplicates and cascades`.
 
 ### Phase 5 — Public Blog UI & Accessibility
+- [ ] **Phase 5 complete**
 - **Objectives:** the reader experience, fully static.
-- **Tasks:** home, article page (editorial layout, inline citations, footnotes with back-links, bibliography split primary/secondary, published/updated dates, fact/interpretation styling), connections panel with keyboard-accessible hover/focus previews, category index + collapsible tree + breadcrumbs + filtering, per-post presentation overrides, YouTube facade, responsive images, RSS, sitemap, OG meta, 404; subtle micro-interactions honoring reduced motion.
+- **Tasks:**
+  - [ ] Build-time data access: prerender from D1 (verify how the build reaches remote D1, ADR-004)
+  - [ ] Home page with latest articles
+  - [ ] Article page: editorial layout, published/updated dates
+  - [ ] Markdown rendering with inline citations, footnotes with back-links, bibliography split primary/secondary
+  - [ ] Fact vs interpretation markup and styling
+  - [ ] Connections panel with keyboard-accessible hover/focus previews
+  - [ ] Category index, collapsible tree, breadcrumbs, filtering
+  - [ ] RTL/Arabic article rendering (`lang`/`dir` per post)
+  - [ ] YouTube facade (`youtube-nocookie.com`, click to load)
+  - [ ] RSS, sitemap, Open Graph meta, 404 page
+  - [ ] Navigation items for the new pages; `features.ts` if a flag is needed
+  - [ ] Subtle micro-interactions honoring reduced motion
+  - [ ] Tests: axe on every template, internal link integrity, SEO/metadata, E2E reader journeys, Lighthouse budgets
+  - [ ] Nightly/label-triggered workflow: Firefox + WebKit + mobile viewports, visual regression
 - **Deliverables:** complete public site prerendered from seed data.
 - **Depends on:** Phases 2–4.
 - **Acceptance:** axe zero violations on every template; full keyboard walkthrough; Lighthouse budgets in CLAUDE.md §7 met; JS ≤ 15 KB gz per article; works with JS disabled (except likes/previews).
 - **Commits:** `feat(article): add editorial article layout`, `feat(citations): render footnotes and bibliography`, `feat(connections): add connections panel and previews`, `feat(taxonomy): add category browsing and breadcrumbs`, `feat(seo): add rss, sitemap and meta`, `perf(media): add responsive images and youtube facade`.
 
 ### Phase 6 — Admin Dashboard
+- [ ] **Phase 6 complete**
 - **Objectives:** effortless content management (behind a temporary dev-only guard until Phase 7).
-- **Tasks:** post list/filters; editor (format per decision) with slug management, draft/publish, dates, cover, presentation controls with live preview + contrast check; source library + citation picker + footnote management; media upload (per ADR-003) with required alt text; connections UI (search post, pick type, connect/disconnect, view backlinks); category tree manager (create/rename/move/reorder/delete with safety prompts); "rebuild site" button + pending-changes indicator.
+- **Tasks:**
+  - [ ] Schema + migration: presentation fields (layout, accent, cover style, theme) and `media` table
+  - [ ] Zod validation at every admin HTTP boundary
+  - [ ] Post list with filters
+  - [ ] Editor (Markdown): slug management, draft/publish, dates, cover
+  - [ ] Presentation controls with live preview and contrast check
+  - [ ] Source library, citation picker, footnote management (shows missing/unused notes)
+  - [ ] Media upload (repo-based per ADR-003) with required alt text; responsive images
+  - [ ] Connections UI: search post, pick type, connect/disconnect, view backlinks
+  - [ ] Category tree manager: create, rename, move, reorder, delete with safety prompts
+  - [ ] "Rebuild site" button + pending-changes indicator (Workers Builds deploy hook)
+  - [ ] Tests: E2E create → cite → categorize → connect → publish → visible; keyboard access
 - **Deliverables:** `/admin` fully functional against local D1.
 - **Depends on:** Phases 3–5.
 - **Acceptance:** E2E: create draft → add citations, category, connection → publish → appears on rebuilt public site; drafts never appear; admin UI keyboard accessible; all inputs Zod-validated server-side.
 - **Commits:** one per area, e.g. `feat(admin): add post editor`, `feat(admin): add source and citation manager`, `feat(admin): add connections manager`, `feat(admin): add category tree manager`, `feat(admin): add presentation controls`, `feat(admin): add media manager`, `feat(admin): trigger rebuild on publish`.
 
 ### Phase 7 — Admin Authentication & Anonymous Likes
+- [ ] **Phase 7 complete**
 - **Objectives:** lock down admin; ship likes.
-- **Tasks:** implement ADR-002 option chosen; sessions, login rate limit, logout, revoke-all; middleware guard + per-handler checks; CSRF origin checks; security headers/CSP; likes endpoint with Turnstile, salted voter hash, unique constraint, per-IP rate limit; like island (progressive enhancement, aria-pressed, live region).
+- **Tasks:**
+  - [ ] Confirm ADR-002 choice with the owner (default: password + Turnstile + D1 sessions)
+  - [ ] Schema + migration: `sessions`, `login_attempts`, `likes`
+  - [ ] Login, sessions (rotation, idle + absolute expiry), logout, revoke-all
+  - [ ] Login rate limit and lockout
+  - [ ] Middleware guard + per-handler session checks; CSRF origin checks
+  - [ ] Security headers and CSP
+  - [ ] Likes endpoint: Turnstile, salted voter hash, unique constraint, per-IP rate limit
+  - [ ] Like button island (progressive enhancement, `aria-pressed`, live region)
+  - [ ] Tests: authz matrix, expired/forged sessions, lockout, duplicate likes, rate limits, no raw IPs, no secrets in bundles
 - **Deliverables:** secured admin; working likes.
 - **Depends on:** Phase 6.
-- **Acceptance:** tests: every admin route/endpoint returns 401/redirect without session; expired/forged sessions rejected; brute-force lockout works; duplicate like ignored; rate limit enforced; no raw IPs stored; secrets absent from bundles (grep of `dist/`).
+- **Acceptance:** every admin route/endpoint returns 401/redirect without session; expired/forged sessions rejected; brute-force lockout works; duplicate like ignored; rate limit enforced; no raw IPs stored; secrets absent from the build output.
 - **Commits:** `feat(auth): add admin login and sessions`, `feat(auth): guard admin routes in middleware`, `feat(security): add csp and security headers`, `feat(likes): add anonymous like endpoint with turnstile`, `feat(likes): add accessible like button`.
 
 ### Phase 8 — Testing, Security & Optimization
+- [ ] **Phase 8 complete**
 - **Objectives:** harden before launch.
-- **Tasks:** full E2E suite + axe; security review (authz matrix, input validation, CSP, sanitizer, dependency audit); performance pass (fonts, images, critical CSS, JS budget); D1 query/index review; free-tier usage estimate; backup/export script (D1 export to SQL committed or downloaded); document security assumptions & limitations.
-- **Deliverables:** `npm run verify` and all CI workflows green; `docs/security.md`; `docs/operations.md`.
+- **Tasks:**
+  - [ ] Full E2E suite + axe across reader and admin journeys
+  - [ ] Security review: authz matrix, input validation, CSP, sanitizer, dependency audit (recheck the 5 moderate `svgo` advisories)
+  - [ ] CodeQL + dependency review workflows
+  - [ ] Performance pass: fonts, images, critical CSS, JS budget, Lighthouse
+  - [ ] D1 query and index review; free-tier usage estimate
+  - [ ] Backup/export script and a tested restore into a fresh DB
+  - [ ] `docs/security.md` and `docs/operations.md`
+- **Deliverables:** `npm run verify` and all CI workflows green; security and operations docs.
 - **Depends on:** Phases 1–7.
 - **Acceptance:** all budgets met; zero axe violations; `npm audit` no high/critical; restore-from-export tested.
 - **Commits:** `test(e2e): add reader and admin journeys`, `fix(security): …` (as needed), `perf(...)`, `docs(security): document security model`, `chore(ops): add d1 export script`.
 
 ### Phase 9 — Deployment to Cloudflare Workers
+- [ ] **Phase 9 complete**
 - **Objectives:** live site at `*.workers.dev` (custom domain optional, only if free/owned).
-- **Tasks:** connect GitHub repo via Workers Builds; create remote D1 database; set secrets; apply remote migrations; create deploy hook; set production/preview environments (preview uses separate D1 DB); smoke test; enable Time Travel awareness in ops doc.
+- **Tasks:**
+  - [ ] Owner: Cloudflare login (`cf`/`wrangler`), no card added
+  - [ ] Create the remote D1 database; replace the placeholder `id` in `cloudflare.config.ts` (resets local data once)
+  - [ ] Apply remote migrations; set secrets
+  - [ ] Connect the GitHub repo via Workers Builds; create the deploy hook
+  - [ ] Production and preview environments (preview uses a separate D1 database)
+  - [ ] Post-deploy smoke test workflow (no secrets)
+  - [ ] Runbook in `docs/operations.md`, including Time Travel restore
+  - [ ] Check usage dashboards after 48 h
 - **Deliverables:** production deployment; runbook.
 - **Depends on:** Phase 8.
-- **Acceptance:** production passes smoke E2E; admin login works only for owner; no card added anywhere; usage dashboards checked after 48 h.
+- **Acceptance:** production passes smoke E2E; admin login works only for owner; no card added anywhere; usage within free tier after 48 h.
 - **Commits:** `ci(deploy): configure workers builds`, `chore(db): apply production migrations`, `docs(ops): add deployment runbook`.
 
 ---

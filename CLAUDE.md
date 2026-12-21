@@ -197,7 +197,9 @@ Commands: `npm run check` (types) · `npm test` (unit + db + privacy) · `npm ru
 
 ## 11. Workflow rules for Claude
 
-- Work one approved phase at a time (see PLAN.md). Do not start the next phase without explicit approval.
+- **Start every session by reading `PLAN.md` → Progress.** The first unticked phase is the next one; its task checklist says what's left. Then read that phase's section and the related ADRs.
+- Work one approved phase at a time. Do not start the next phase without explicit approval.
+- Keep `PLAN.md` current: tick tasks (`- [x]`) in the commit that completes them, tick the phase and update the Progress list and Status line when it's done, and move anything deferred into the phase that now owns it.
 - Read the relevant code and this file before changing anything; update this file when a convention changes.
 - Smallest complete change: no speculative features, abstractions, or options nobody asked for.
 - Never overwrite or discard existing user work. Ask before deleting files.

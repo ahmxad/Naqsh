@@ -1,0 +1,16 @@
+# dependencies
+node_modules/
+
+# build output and generated types
+dist/
+.astro/
+.cloudflare/
+.wrangler/
+
+# secrets — never commit
+.dev.vars*
+.env*
+
+# OS / editor
+.DS_Store
+*.log

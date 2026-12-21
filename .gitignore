@@ -14,3 +14,7 @@ dist/
 # OS / editor
 .DS_Store
 *.log
+
+# test artifacts
+test-results/
+playwright-report/

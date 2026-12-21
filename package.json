@@ -15,7 +15,8 @@
     "test:db": "vitest run --project integration",
     "test:privacy": "vitest run --project privacy",
     "test:build": "vitest run --project build",
-    "verify": "npm run check && npm test && npm run build && npm run test:build"
+    "verify": "npm run check && npm test && npm run build && npm run test:build && npm run test:e2e",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@astrojs/cloudflare": "15.0.0",

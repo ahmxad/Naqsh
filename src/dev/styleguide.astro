@@ -1,0 +1,61 @@
+---
+// Dev-only token reference (injected by astro.config.mjs only for `astro dev`; never in the production build).
+import BaseLayout from '../layouts/BaseLayout.astro';
+import tokensCss from '../styles/tokens.css?raw';
+
+// Read token names from the source of truth instead of listing them twice.
+const names = [...new Set([...tokensCss.matchAll(/^\s*(--[a-z0-9-]+):/gm)].map((m) => m[1]))];
+const group = (prefix: string) => names.filter((n) => n.startsWith(prefix));
+---
+<BaseLayout title="Style guide">
+  <h1>Style guide</h1>
+  <p>Live values from <code>src/styles/tokens.css</code>. Toggle your OS dark mode or reduced-motion setting to see the variants.</p>
+
+  <h2>Color</h2>
+  <ul class="swatches">
+    {group('--color-').map((n) => (
+      <li><span class="swatch" style={`background: var(${n})`}></span><code>{n}</code></li>
+    ))}
+  </ul>
+
+  <h2>Type scale</h2>
+  {group('--text-').map((n) => (
+    <p style={`font-size: var(${n}); margin-block: var(--space-2)`}><code>{n}</code> Ibn Khaldūn — ابن خلدون</p>
+  ))}
+
+  <h2>Space</h2>
+  <ul class="spaces">
+    {group('--space-').map((n) => (
+      <li><span class="bar" style={`inline-size: var(${n})`}></span><code>{n}</code></li>
+    ))}
+  </ul>
+
+  <h2>Focus and links</h2>
+  <p><a href="#main">A link — tab to it to see the focus ring</a></p>
+</BaseLayout>
+
+<style>
+  .swatches,
+  .spaces {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: var(--space-2);
+  }
+  .swatches li,
+  .spaces li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .swatch {
+    inline-size: var(--space-7);
+    block-size: var(--space-6);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-sm);
+  }
+  .bar {
+    block-size: var(--space-3);
+    background: var(--color-accent);
+  }
+</style>

@@ -1,6 +1,7 @@
 // @ts-check
 import { defineConfig, fontProviders } from 'astro/config';
 import cloudflare from '@astrojs/cloudflare';
+import { routes } from './src/config/routes';
 
 import serifRanges from '@fontsource-variable/source-serif-4/unicode.json' with { type: 'json' };
 
@@ -46,6 +47,16 @@ export default defineConfig({
       subsets: ['arabic'],
       // No fallbacks: tokens.css lists Naskh *before* Source Serif, so a generic fallback here would swallow Latin text.
       fallbacks: [],
+    },
+  ],
+  integrations: [
+    {
+      name: 'naqsh-dev-pages',
+      hooks: {
+        'astro:config:setup': ({ command, injectRoute }) => {
+          if (command === 'dev') injectRoute({ pattern: routes.styleGuide(), entrypoint: './src/dev/styleguide.astro' });
+        },
+      },
     },
   ],
 });

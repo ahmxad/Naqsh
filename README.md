@@ -1,2 +1,22 @@
 # Naqsh
 History, Geography, Timelines
+
+## Local development
+
+Requirements: Node.js ≥ 22.23.4 and npm. No Cloudflare account is needed for local work.
+
+```sh
+npm ci            # install exact locked versions
+npm run dev       # dev server on the Cloudflare runtime (workerd) with a local D1 database
+npm run check     # type-check (astro check) + tests (vitest)
+npm run build     # production build → .cloudflare/output/
+npm run preview   # serve the production build locally
+```
+
+In a non-interactive shell, `astro dev` runs in the background; stop it with `npx astro dev stop`.
+
+- Local D1 data lives in `.cloudflare/state/` (git-ignored). Delete that folder to reset it.
+- Local secrets go in `.dev.vars` (git-ignored). Never commit secrets.
+- Bindings (D1, vars) are declared in `cloudflare.config.ts`.
+
+Project rules and conventions: [`CLAUDE.md`](./CLAUDE.md). Roadmap and architecture decisions: [`PLAN.md`](./PLAN.md).

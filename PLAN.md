@@ -202,7 +202,7 @@ Commands (local = CI):
 
 Recommended ruleset on `main`, to be applied by the owner (or by Claude with explicit approval):
 
-1. Block force pushes and deletion (matches CLAUDE.md §9). Safe to apply now.
+1. Block force pushes and deletion (matches CLAUDE.md §9). **Applied 2026-12-21** as ruleset `protect-main` (id 30123348) on the default branch.
 2. Require status check **`verify`** (job in `CI`) to pass. Note: required checks also block direct pushes, so either move to short PR-based changes, or add the owner as a bypass actor and rely on CI on every push. Decide before enabling.
 3. Later (Phase 5+): also require the E2E job.
 
@@ -218,7 +218,7 @@ Recommended ruleset on `main`, to be applied by the owner (or by Claude with exp
 | Privacy | **1** (repo hygiene, build leaks) → 3, 5, 7 | Secrets never tracked or bundled; a canary draft never appears in any query, HTML, sitemap, RSS or API response |
 | Performance & build | **1** (build checks, JS budget) → 2, 5, 8 | Build succeeds; JS/CSS/font budgets; Lighthouse thresholds (CLAUDE.md §7) |
 | SEO & metadata | **1** (basics) → 5 | title, description, canonical, OG, `lang`; valid sitemap, robots, RSS; one `h1` |
-| Accessibility (WCAG 2.2 AA) | 2 → 5, 6 | axe zero violations per template; keyboard paths; focus visible; reduced-motion honoured |
+| Accessibility (WCAG 2.2 AA) | **2** (token contrast, axe light/dark, skip link, focus, reflow, reduced motion) → 5, 6 | axe zero violations per template; keyboard paths; focus visible; reduced-motion honoured |
 | Internal link integrity | 5 | Every internal `href`/`src` in the build resolves; footnote anchors exist; no orphaned category pages |
 | E2E | 5 → 6, 7 | Reader journeys; admin create → publish → visible |
 | Responsive / cross-browser | 5 | Chromium, Firefox, WebKit; phone/tablet/desktop viewports |
@@ -244,6 +244,7 @@ Each phase ends with: all checks green, acceptance criteria met, commits pushed,
 - **Commits:** `chore(init): scaffold astro project with cloudflare adapter`, `chore(tooling): add typescript strict, vitest and check script`, `chore(db): configure d1 binding`, `docs(readme): add local development guide`.
 
 ### Phase 2 — Design Tokens & Foundation
+- **Status:** done 2026-12-21. Notes: no breakpoint tokens (CSS variables can't be used in `@media`; layouts are intrinsic); `features.ts` deferred until the first real flag exists; fonts are Source Serif 4 (Latin, upright + italic) and Noto Naskh Arabic (Arabic only, via `unicode-range`), self-hosted from pinned npm packages with no preload; Lighthouse moves to Phase 5 (axe + keyboard + reflow tests cover the shell now); the magic-value check is a unit test (`tests/unit/no-magic-values.test.ts`), not a separate lint tool.
 - **Objectives:** the visual system and config sources of truth.
 - **Tasks:** `tokens.css` (color, type scale, spacing, radius, shadow, motion, breakpoints, z-index; reduced-motion overrides); `global.css`; self-hosted OFL fonts (subset); `site.config.ts`, `routes.ts`, `navigation.ts`, `features.ts`; base layout (skip link, header, footer, landmarks); a check script that fails on raw hex/px/ms outside `tokens.css`.
 - **Deliverables:** styled empty shell; style guide page (dev-only) showing tokens.

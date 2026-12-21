@@ -13,6 +13,7 @@ npm test          # unit + local D1 integration + privacy tests
 npm run build     # production build → .cloudflare/output/
 npm run preview   # serve the production build locally
 npm run test:build  # check the build output (after npm run build)
+npm run test:e2e  # accessibility/E2E in Chromium (after build; first run: npx playwright install --no-shell chromium)
 npm run verify    # everything CI runs, in order
 ```
 
@@ -21,5 +22,6 @@ In a non-interactive shell, `astro dev` runs in the background; stop it with `np
 - Local D1 data lives in `.cloudflare/state/` (git-ignored). Delete that folder to reset it.
 - Local secrets go in `.dev.vars` (git-ignored). Never commit secrets.
 - Bindings (D1, vars) are declared in `cloudflare.config.ts`.
+- Design tokens live in `src/styles/tokens.css`; site copy in `src/config/`. While `npm run dev` runs, `/styleguide` shows every token.
 
 Project rules and conventions: [`CLAUDE.md`](./CLAUDE.md). Roadmap and architecture decisions: [`PLAN.md`](./PLAN.md).

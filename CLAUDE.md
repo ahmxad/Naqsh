@@ -56,7 +56,7 @@ Open decisions (owner to confirm, see PLAN.md §"Decisions needed"): admin auth 
 │  │  ├─ site.config.ts    # site name, tagline, copy, social links, default meta
 │  │  ├─ routes.ts         # every URL/path builder in the app
 │  │  ├─ navigation.ts     # nav items (labels reference routes.ts)
-│  │  └─ features.ts       # feature flags
+│  │  └─ features.ts       # feature flags (created with the first real flag)
 │  ├─ styles/
 │  │  ├─ tokens.css        # SINGLE SOURCE OF TRUTH for visual values
 │  │  └─ global.css        # resets + element defaults, consumes tokens only
@@ -71,6 +71,7 @@ Open decisions (owner to confirm, see PLAN.md §"Decisions needed"): admin auth 
 │  │  ├─ admin/            # dashboard components
 │  │  └─ shared/           # truly shared primitives
 │  ├─ layouts/
+│  ├─ dev/               # dev-only pages (style guide), injected only by `astro dev`
 │  ├─ pages/
 │  │  ├─ (public routes)   # prerendered
 │  │  ├─ admin/            # on-demand, auth-guarded
@@ -126,7 +127,7 @@ Performance budgets (public pages, mobile, Lighthouse):
 - Performance ≥ 95, Accessibility = 100, Best Practices ≥ 95, SEO ≥ 95.
 - JavaScript shipped on an article page: ≤ 15 KB gzipped total (like button + connection previews).
 - LCP < 2.0 s, CLS < 0.05 on throttled 4G.
-- Fonts: ≤ 2 families, subset `woff2`, `font-display: swap`, preload the body font only.
+- Fonts: ≤ 2 families, self-hosted subset `woff2` via Astro's Fonts API, `font-display: swap` with metric-matched fallbacks; no preload unless Lighthouse shows a need.
 - Images: responsive `srcset`, modern formats, explicit width/height, lazy below the fold.
 
 Accessibility (WCAG 2.2 AA):
@@ -172,10 +173,11 @@ tests/
 ├─ integration/    # real D1 (Miniflare/workerd), never a remote database
 ├─ privacy/        # secrets/local state never tracked; later: draft isolation
 ├─ build/          # checks on .cloudflare/output after `npm run build`
-└─ e2e/, visual/   # Playwright (from Phase 5)
+├─ e2e/            # Playwright + axe against the production build (astro preview)
+└─ visual/         # screenshot baselines (from Phase 5)
 ```
 
-Commands: `npm run check` (types) · `npm test` (unit + db + privacy) · `npm run test:build` (after build) · `npm run verify` (everything, CI order).
+Commands: `npm run check` (types) · `npm test` (unit + db + privacy) · `npm run test:build` (after build) · `npm run test:e2e` (after build; needs `npx playwright install --no-shell chromium` once) · `npm run verify` (everything, CI order).
 
 - New logic ships with tests in the same commit. Each test file creates its own D1 via `createTestD1()`; no shared state.
 - Tests must be able to fail: when adding a guard, break the code once locally and watch the test go red.

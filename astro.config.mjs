@@ -1,8 +1,25 @@
 // @ts-check
-import { defineConfig } from 'astro/config';
+import { defineConfig, fontProviders } from 'astro/config';
 import cloudflare from '@astrojs/cloudflare';
 
-// Framework wiring only. Site values live in src/config/ (CLAUDE.md §5).
+import serifRanges from '@fontsource-variable/source-serif-4/unicode.json' with { type: 'json' };
+
+// Fonts are self-hosted from pinned npm packages (OFL); no CDN at build or run time.
+const localFonts = fontProviders.npm({ remote: false });
+
+// The npm provider only reads the package's upright index.css, so Source Serif's
+// upright + italic faces are declared from the package's own files and unicode ranges.
+const serifSubsets = /** @type {const} */ (['latin', 'latin-ext']);
+const serifVariants = serifSubsets.flatMap((subset) =>
+  /** @type {const} */ (['normal', 'italic']).map((style) => ({
+    src: /** @type {[string]} */ ([`@fontsource-variable/source-serif-4/files/source-serif-4-${subset}-wght-${style}.woff2`]),
+    weight: '200 900',
+    style,
+    unicodeRange: /** @type {[string, ...string[]]} */ (serifRanges[subset].split(',')),
+  })),
+);
+
+// Framework wiring only. Site values live in src/config/, visual values in src/styles/tokens.css (CLAUDE.md §5).
 export default defineConfig({
   adapter: cloudflare({
     // Optimize images at build time (sharp) instead of the Cloudflare Images binding (ADR-005).
@@ -10,4 +27,25 @@ export default defineConfig({
   }),
   // Admin sessions live in D1 (ADR-002); turn off the adapter's default KV session store.
   session: false,
+  fonts: [
+    {
+      provider: fontProviders.local(),
+      name: 'Source Serif 4 Variable',
+      cssVariable: '--font-source-serif',
+      options: { variants: /** @type {[typeof serifVariants[0], ...typeof serifVariants]} */ (serifVariants) },
+      fallbacks: ['Georgia', 'serif'],
+    },
+    {
+      provider: localFonts,
+      name: 'Noto Naskh Arabic Variable',
+      cssVariable: '--font-naskh',
+      options: { package: '@fontsource-variable/noto-naskh-arabic' },
+      weights: ['400 700'],
+      styles: ['normal'],
+      // Arabic subset only: its unicode-range makes Latin text skip it, and pages without Arabic never download it.
+      subsets: ['arabic'],
+      // No fallbacks: tokens.css lists Naskh *before* Source Serif, so a generic fallback here would swallow Latin text.
+      fallbacks: [],
+    },
+  ],
 });

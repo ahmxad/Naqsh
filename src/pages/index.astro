@@ -1,17 +1,22 @@
 ---
-// Placeholder until Phase 2 (tokens, config, base layout).
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { site } from '../config/site.config';
 ---
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Naqsh</title>
-  </head>
-  <body>
-    <main>
-      <h1>Naqsh</h1>
-      <p>Historical data and research. Under construction.</p>
-    </main>
-  </body>
-</html>
+<BaseLayout>
+  <section class="intro" aria-labelledby="intro-title">
+    <h1 id="intro-title">{site.name}</h1>
+    <p class="lede">{site.description}</p>
+    <p>The archive is being built. Articles, sources and their connections will appear here.</p>
+  </section>
+</BaseLayout>
+
+<style>
+  .intro {
+    max-width: var(--measure);
+  }
+  .lede {
+    font-size: var(--text-lg);
+    line-height: var(--leading-snug);
+    color: var(--color-text-muted);
+  }
+</style>

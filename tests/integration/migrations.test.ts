@@ -1,7 +1,7 @@
 // Database migration & integrity tests (PLAN.md → Testing roadmap, Phase 3).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
-import { createMigratedDb, type TestD1 } from '../helpers/d1';
+import { applySqlFiles, createMigratedDb, createTestD1, type TestD1 } from '../helpers/d1';
 import { migrationFiles } from '../../src/db/sql-files';
 import { numberNotes } from '../../src/domain/citations';
 
@@ -48,9 +48,32 @@ describe('migrations', () => {
   });
 });
 
+describe('0003_post_lang', () => {
+  it('adds the language without dropping posts or their cascading notes and relations', async () => {
+    const files = migrationFiles();
+    const at = files.findIndex((f) => f.includes('0003_post_lang'));
+    const { db: fresh, dispose: close } = await createTestD1();
+    try {
+      await applySqlFiles(fresh, files.slice(0, at));
+      await fresh.batch([
+        fresh.prepare("insert into posts (id, slug, title) values (1, 'a', 'A'), (2, 'b', 'B')"),
+        fresh.prepare("insert into notes (post_id, key, text) values (1, 'k', 'note')"),
+        fresh.prepare("insert into relations (from_post_id, to_post_id, type_id) values (1, 2, 1)"),
+      ]);
+      await applySqlFiles(fresh, files.slice(at));
+      const count = async (table: string) => (await fresh.prepare(`select count(*) as n from ${table}`).first<{ n: number }>())!.n;
+      expect([await count('posts'), await count('notes'), await count('relations')]).toEqual([2, 1, 1]);
+      expect((await fresh.prepare('select lang from posts where id = 1').first<{ lang: string }>())!.lang).toBe('en');
+    } finally {
+      await close();
+    }
+  });
+});
+
 describe('constraints', () => {
   it.each([
     ['a published post without a date', "insert into posts (slug, title, status) values ('x1', 'X', 'published')", /CHECK/],
+    ['an unknown post language', "insert into posts (slug, title, lang) values ('x3', 'X', 'xx')", /CHECK/],
     ['an unknown post status', "insert into posts (slug, title, status) values ('x2', 'X', 'archived')", /CHECK/],
     ['a duplicate post slug', "insert into posts (slug, title) values ('house-of-wisdom-in-abbasid-baghdad', 'Dup')", /UNIQUE/],
     ['an unknown source kind', "insert into sources (kind, title) values ('tertiary', 'X')", /CHECK/],

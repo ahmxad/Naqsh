@@ -8,6 +8,8 @@ import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex, type
 
 export const POST_STATUSES = ['draft', 'published'] as const;
 export const SOURCE_KINDS = ['primary', 'secondary'] as const;
+/** Article languages (BCP 47). Text direction is derived from the language (src/domain/language.ts). */
+export const POST_LANGS = ['en', 'ar'] as const;
 
 const inList = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(', '));
 const nowMs = sql`(cast(unixepoch('subsec') * 1000 as integer))`;
@@ -30,12 +32,14 @@ export const posts = sqliteTable(
     excerpt: text('excerpt'),
     /** Markdown; notes are referenced as [^key]. */
     body: text('body').notNull().default(''),
+    lang: text('lang', { enum: POST_LANGS }).notNull().default('en'),
     status: text('status', { enum: POST_STATUSES }).notNull().default('draft'),
     publishedAt: integer('published_at', { mode: 'timestamp_ms' }),
     ...timestamps,
   },
   (t) => [
     check('posts_status_valid', sql`${t.status} in (${inList(POST_STATUSES)})`),
+    check('posts_lang_valid', sql`${t.lang} in (${inList(POST_LANGS)})`),
     check('posts_published_has_date', sql`${t.status} <> 'published' or ${t.publishedAt} is not null`),
     index('posts_status_published_at_idx').on(t.status, t.publishedAt),
   ],

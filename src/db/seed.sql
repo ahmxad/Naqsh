@@ -27,7 +27,7 @@ INSERT INTO posts (id, slug, title, subtitle, excerpt, body, status, published_a
 
 Modern accounts weigh the chroniclers’ figures with caution.[^kennedy]', 'published', 1795165200000);
 --> statement-breakpoint
-INSERT INTO posts (id, slug, title, subtitle, excerpt, body, status, published_at) VALUES (3, 'ابن-خلدون-والمقدمة', 'ابن خلدون والمقدمة', NULL, 'مدخل إلى فكر ابن خلدون في العمران.', 'كتب ابن خلدون المقدمة سنة ١٣٧٧م.[^muqaddimah]', 'published', 1796115600000);
+INSERT INTO posts (id, slug, title, subtitle, excerpt, body, lang, status, published_at) VALUES (3, 'ابن-خلدون-والمقدمة', 'ابن خلدون والمقدمة', NULL, 'مدخل إلى فكر ابن خلدون في العمران.', 'كتب ابن خلدون المقدمة سنة ١٣٧٧م.[^muqaddimah]', 'ar', 'published', 1796115600000);
 --> statement-breakpoint
 INSERT INTO posts (id, slug, title, subtitle, excerpt, body, status, published_at) VALUES (4, 'canary-draft-do-not-publish', 'CANARY-DRAFT: must never appear publicly', NULL, 'CANARY-DRAFT excerpt', 'CANARY-DRAFT body.[^canary]', 'draft', NULL);
 --> statement-breakpoint

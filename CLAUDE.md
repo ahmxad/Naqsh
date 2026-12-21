@@ -124,6 +124,7 @@ Enforcement:
 - Change `src/db/schema.ts`, then `npm run db:generate`; commit the schema and the generated migration together. CI fails on drift.
 - Public pages read through `src/db/queries/public.ts` only; every query there must filter on published status, and every new query needs a probe in `tests/privacy/draft-isolation.test.ts`.
 - Don't use `db.batch()` for selects with joins (drizzle-orm 0.45.4 mis-maps shared column names); run reads with `Promise.all`. Batching writes is fine.
+- Read every generated migration before committing. If drizzle-kit rebuilds a table (`__new_<table>` + `DROP TABLE`), rewrite it: D1 keeps foreign keys on inside the migration, so dropping a parent table cascade-deletes child rows. Prefer `ALTER TABLE … ADD` (column-level `CHECK` is allowed) and add a test that applies the migration over existing rows (see `0003_post_lang` in `tests/integration/migrations.test.ts`).
 - D1 allows at most 100 bound parameters per query; pass large id lists via a subquery or `json_each`, not `inArray`.
 
 ### Dependency rules

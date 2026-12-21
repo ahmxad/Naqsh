@@ -22,6 +22,13 @@
       "when": 1797866777318,
       "tag": "0002_seed_relation_types",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797867807036,
+      "tag": "0003_post_lang",
+      "breakpoints": true
     }
   ]
 }

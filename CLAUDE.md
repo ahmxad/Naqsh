@@ -159,7 +159,7 @@ Accessibility (WCAG 2.2 AA):
 - Before pushing: `git fetch` and confirm `origin/main` has not moved unexpectedly.
 - **Never** force-push, rebase published history, `reset --hard` over user work, or amend pushed commits.
 - If the working tree is dirty with unknown changes, the branch is unexpected, or the remote has unreviewed commits: **stop and report**.
-- Never commit `.dev.vars`, `.env*`, `.wrangler/`, `node_modules/`, or build output.
+- Never commit `.dev.vars`, `.env*`, `.wrangler/`, `.cloudflare/`, `.astro/`, `node_modules/`, or build output (`.cloudflare/output/`).
 
 ## 10. Testing & verification
 

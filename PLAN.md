@@ -168,6 +168,7 @@ Recommendation: start with **repo-based media** (zero risk to the $0 rule); swit
 Each phase ends with: all checks green, acceptance criteria met, commits pushed, and a stop for owner review.
 
 ### Phase 1 — Environment Setup & Final Architecture
+- **Status:** done 2026-12-21. Notes: build output is `.cloudflare/output/` (not `dist/`); local D1 state is `.cloudflare/state/`, so Phase 3 must point Wrangler's local migrations at the same state; `npm audit` shows 5 moderate advisories in Astro's build-time `svgo`/`css-what` chain with no non-breaking fix yet — recheck in Phase 8.
 - **Objectives:** working skeleton with the decided stack; no features.
 - **Tasks:** confirm ADR decisions; re-verify versions; minimal Astro project, add adapter, Wrangler, TypeScript strict, Vitest; `cloudflare.config.ts` with D1 binding; `.gitignore` (`.dev.vars`, `.wrangler`, `dist`); `npm run check` script; local D1 database (remote one created in Phase 9, needs the owner's `wrangler login`); README dev instructions.
 - **Deliverables:** `npm run dev` serves a placeholder page locally on the Cloudflare runtime; `npm run check` passes.

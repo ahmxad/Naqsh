@@ -1,0 +1,236 @@
+# PLAN.md — Naqsh Implementation Plan
+
+Status: **Phase 0 complete (planning only). Awaiting owner approval before Phase 1.**
+Conventions and rules: see [`CLAUDE.md`](./CLAUDE.md).
+Free-tier facts below were checked against official docs on **2026-12-21**. Re-check before relying on them.
+
+---
+
+## Architecture at a glance
+
+```
+              Readers (anonymous)                         Admin (one person)
+                     │                                           │
+        static HTML/CSS (CDN, unlimited)                  /admin/* (on-demand)
+                     │                                           │
+            ┌────────┴────────┐                         auth middleware
+            │ Cloudflare Pages│ ◄── build reads published ──┐    │
+            │  static assets  │     rows from D1 at build   │    │
+            └────────┬────────┘                             │    ▼
+                     │ tiny islands                    ┌────┴──────────┐
+                     ▼                                 │ Cloudflare D1 │
+            /api/likes (Pages Function) ─────────────► │   (SQLite)    │
+              Turnstile + rate limit                   └───────────────┘
+                                                              ▲
+            "Publish" in admin ── Pages deploy hook ── rebuild static site
+```
+
+Key idea: **public pages are prerendered static HTML** (served free and without request caps from the CDN). Only the like endpoint and the admin dashboard run as Functions, which keeps us far under the Workers free quota (100,000 requests/day) and D1 read quota. Publishing triggers a rebuild via a Pages deploy hook (500 builds/month on Free is ample for a one-person blog; changes are batched if needed).
+
+---
+
+## ADR-001 — Database: Cloudflare D1 vs Supabase
+
+**Status:** Proposed (owner approval pending) · **Date:** 2026-12-21
+
+### Context
+Naqsh needs relational data (posts, nested categories, sources, citations, typed many-to-many connections, likes), one admin login, media storage, and must stay $0 with no credit card, hosted on Cloudflare Pages.
+
+### Verified free-tier facts
+
+**Cloudflare D1 (Workers Free)** — docs dateModified 2026-11-30 / 2026-10-30
+- 5,000,000 rows read/day; 100,000 rows written/day; reset 00:00 UTC.
+- 500 MB max per database; 5 GB total per account; 10 databases.
+- 7-day Time Travel (point-in-time restore).
+- On exceeding daily limits: queries error until reset (no surprise bill — there's nothing to bill).
+- No card needed (part of the Workers Free plan).
+
+**Supabase Free** — pricing page, 2026-12-21 (docs pages could not be fetched; items marked ⚠ unverified)
+- 500 MB database per project; 2 active free projects.
+- 1 GB file storage, 50 MB max upload; 5 GB egress.
+- 50,000 auth MAU; 500,000 Edge Function invocations; unlimited API requests.
+- **Projects pause after 1 week of inactivity.** ⚠ Restore process and long-pause data retention not verified.
+- **No automatic backups on Free.**
+- ⚠ Card requirement not stated on the pricing page.
+
+### Comparison
+
+| Criterion | Cloudflare D1 | Supabase |
+|---|---|---|
+| Long-term cost | $0; hard daily caps, errors instead of bills | $0; pauses when idle |
+| Pause policy | None | Paused after 7 days without activity — fatal for a low-traffic archive unless kept alive artificially |
+| DB size | 500 MB per DB (text-heavy blog ≈ tens of thousands of articles) | 500 MB |
+| Backups | 7-day Time Travel included | None on Free |
+| Auth | None built-in (we build a small admin-only auth) | Full auth (50k MAU) — mostly unused by a single admin |
+| Relational modelling | SQLite: FKs, unique constraints, recursive CTEs (category trees), triggers | Postgres: richer types, RLS, `ltree` |
+| Media storage | Separate (R2 / other — see ADR-003) | 1 GB included |
+| Security | Binding only accessible server-side; no public endpoint, no keys to leak | Public anon key + RLS; service-role key must never leak; RLS mistakes expose drafts |
+| Pages integration | Native binding, same vendor, local dev via Wrangler | External HTTP; extra secrets; extra latency |
+| Maintainability | One vendor, one dashboard, SQL migrations via drizzle-kit | Two vendors, two sets of credentials |
+| Scalability (realistic) | Static pages absorb traffic; D1 only serves likes + admin | Fine, but unneeded |
+| Main limitation | 100k writes/day, 500 MB/DB, no built-in auth or storage | 7-day pause, no backups, 2 projects |
+
+### Decision (proposed)
+**Use Cloudflare D1.** The inactivity pause and lack of backups make Supabase Free a poor fit for a research archive that may go weeks without edits. Supabase's main advantage (auth + storage) matters little for a single-admin site. D1 has no public attack surface, binds natively to Pages, and its limits are far above what a static-first blog consumes.
+
+### Consequences
+- We own a small, well-tested admin auth module (ADR-002).
+- Media storage is decided separately (ADR-003).
+- If the DB ever approaches 400 MB, revisit (archive likes, split DBs, or discuss a paid plan with the owner).
+
+---
+
+## ADR-002 — Admin authentication
+
+**Status:** Proposed — **owner decision needed**
+
+Finding: **Cloudflare Access (Zero Trust Free) requires entering payment details during onboarding**, even though it doesn't charge ("this step is still needed but you will not be charged" — Cloudflare One setup docs, 2026-10-12). That violates the no-card rule, so it's dropped from the plan.
+
+Options:
+1. **Recommended — built-in single-admin login**: password hashed with PBKDF2-SHA-256 (Web Crypto, high iteration count) stored as a Cloudflare secret; Turnstile on the login form; per-IP login rate limit and lockout in D1; server-side sessions in D1 (hashed random IDs, `HttpOnly; Secure; SameSite=Strict`, 12 h idle / 7 d absolute expiry, rotation on login). Zero dependencies, no external service.
+2. **GitHub OAuth restricted to one GitHub user ID**: free, no card, no password to manage; adds an OAuth app and a dependency on GitHub availability.
+3. Passkeys (WebAuthn): strongest, but more code to get right; can be added later on top of option 1.
+
+### Security model (applies to any option)
+- Middleware guards `/admin/*` and mutating `/api/*`; handlers re-check (defence in depth).
+- CSRF: `SameSite=Strict` + `Origin` header check on all mutations.
+- Logout deletes the session row; all sessions can be revoked from the dashboard.
+- Secrets only in Cloudflare secrets / `.dev.vars`.
+- Assumption: a single admin; no role system. Limitation: no 2FA in option 1 until passkeys are added.
+
+---
+
+## ADR-003 — Media storage
+
+**Status:** Proposed — **owner decision needed**
+
+- **R2** free tier: 10 GB-month storage, 1M Class A, 10M Class B ops/month, free egress. Enabling R2 goes through a "checkout flow"; Cloudflare's docs read for this ADR don't state whether a card is required, and in practice it commonly asks for a payment method. **Treat as "may require a card" until the owner checks their dashboard.**
+- **Fallback (no card): media in the Git repository.** The admin "upload" commits the image to the repo via the GitHub API (fine-grained token scoped to this repo, stored as a secret); Astro optimizes it at build into responsive `srcset` images. Limits: Pages 25 MiB per file, 20,000 files per site; GitHub recommends repos stay < 1 GB. Fine for an editorial blog with optimized images.
+- YouTube: never stored — only validated video IDs, rendered with `youtube-nocookie.com` behind a click-to-load facade.
+- D1 BLOBs rejected: would eat the 500 MB DB limit.
+
+Recommendation: start with **repo-based media** (zero risk to the $0 rule); switch to R2 only if the owner confirms no card is required.
+
+---
+
+## ADR-004 — Rendering strategy & framework
+
+**Status:** Proposed
+
+- **Astro 7** with `@astrojs/cloudflare`: public routes `prerender = true`; `/admin/*` and `/api/*` rendered on demand.
+- Build reads published content from D1 (via Wrangler's platform proxy / D1 HTTP API with a read-scoped token). Drafts are filtered in the query layer, so they cannot enter the build.
+- Publish/unpublish/edit triggers a **Pages deploy hook**. Budget: 500 builds/month; dashboard shows "pending changes, rebuild now" so edits can be batched.
+- Like counts: baked into HTML at build; the like island fetches the live count lazily (one small request) and updates after a like.
+- Why not full SSR: every page view would consume Workers requests (100k/day cap) and D1 reads, and add latency. Static is faster, cheaper, and safer.
+- Note: Cloudflare is steering new projects toward Workers Static Assets; Pages remains supported and is the stated target. Migration later is mechanical (same adapter).
+
+---
+
+## Data model sketch (finalized in Phase 3)
+
+- **posts**: id, slug (unique), title, subtitle, excerpt, body (format per editor decision), status (`draft|published`), published_at, updated_at, created_at, cover_media_id, presentation fields (`layout` enum, `accent` token-or-validated-hex, `cover_style` enum, `theme` enum).
+- **categories**: id, parent_id → categories.id (nullable), slug, name, description, sort_order. Unique (parent_id, slug). Cycle prevention in domain logic + trigger. Tree/breadcrumbs via recursive CTE.
+- **post_categories**: post_id, category_id (many-to-many; a post may sit in several branches).
+- **sources**: id, kind (`primary|secondary`), title, author(s), publisher, date (free-text historical date + optional ISO), url, archive_url, accessed_at, notes. Reusable across posts.
+- **citations**: id, post_id, source_id, anchor_key (used inline), locator (page/folio), quote, note, claim_type (`fact|interpretation`), position. Footnote numbers derived at render from order — never stored.
+- **relation_types**: id, key, label, inverse_label, symmetric (bool). Seeded: related-event (sym), predecessor ↔ consequence, related-person (sym), related-civilization (sym), contrasting-account (sym). New types = new rows, no schema change.
+- **relations**: id, from_post_id, to_post_id, type_id, note, created_at. Stored **once**; unique (from, to, type); symmetric types stored with normalized order (`from < to`); CHECK from ≠ to. Backlinks = reverse query using `inverse_label`.
+- **media**: id, path/key, alt (required), caption, credit/licence, width, height.
+- **likes**: post_id, voter_hash (SHA-256 of IP + UA + daily rotating salt), created_at. Unique (post_id, voter_hash). Counter cached on posts or via a count view.
+- **sessions**, **login_attempts**: admin auth only.
+
+---
+
+## Free-tier limits we live within
+
+- Workers/Functions: 100,000 requests/day, 10 ms CPU/request, 128 MB memory (2026-12-17).
+- Pages: 500 builds/month, 1 concurrent, 20 min timeout, 20,000 files, 25 MiB/file (2026-11-28). Static asset requests are free.
+- D1: 5M reads/day, 100k writes/day, 500 MB/DB, 5 GB total, 50 queries per invocation.
+- Turnstile: free, unlimited challenges, 20 widgets.
+- R2 (if approved): 10 GB-month, 1M Class A, 10M Class B/month.
+
+---
+
+## Phases
+
+Each phase ends with: all checks green, acceptance criteria met, commits pushed, and a stop for owner review.
+
+### Phase 1 — Environment Setup & Final Architecture
+- **Objectives:** working skeleton with the decided stack; no features.
+- **Tasks:** confirm ADR decisions; re-verify versions; `npm create astro` (minimal), add adapter, Wrangler, TypeScript strict, Vitest; `wrangler.toml` with D1 binding; `.gitignore` (`.dev.vars`, `.wrangler`, `dist`); `npm run check` script; create D1 database (local + remote); README dev instructions.
+- **Deliverables:** `npm run dev` serves a placeholder page locally on the Cloudflare runtime; `npm run check` passes.
+- **Depends on:** Phase 0 approval + answers to decisions.
+- **Acceptance:** fresh clone → `npm ci && npm run check && npm run build` succeeds; no secrets in repo.
+- **Commits:** `chore(init): scaffold astro project with cloudflare adapter`, `chore(tooling): add typescript strict, vitest and check script`, `chore(db): configure d1 binding and wrangler`, `docs(readme): add local development guide`.
+
+### Phase 2 — Design Tokens & Foundation
+- **Objectives:** the visual system and config sources of truth.
+- **Tasks:** `tokens.css` (color, type scale, spacing, radius, shadow, motion, breakpoints, z-index; reduced-motion overrides); `global.css`; self-hosted OFL fonts (subset); `site.config.ts`, `routes.ts`, `navigation.ts`, `features.ts`; base layout (skip link, header, footer, landmarks); a check script that fails on raw hex/px/ms outside `tokens.css`.
+- **Deliverables:** styled empty shell; style guide page (dev-only) showing tokens.
+- **Depends on:** Phase 1.
+- **Acceptance:** changing one token/config value changes it everywhere; magic-value check passes; axe clean; Lighthouse a11y 100 on shell.
+- **Commits:** `feat(tokens): establish centralized design tokens`, `feat(config): add site, routes, navigation and feature config`, `feat(layout): add accessible base layout`, `build(lint): forbid magic values outside tokens`.
+
+### Phase 3 — Data Layer, Citations & Nested Taxonomy
+- **Objectives:** schema, migrations, and query modules for posts, categories, sources, citations, media.
+- **Tasks:** `schema.ts` + migrations; seed script with realistic sample history content; domain logic: slugify, category tree builder, breadcrumb path, cycle detection, citation/footnote numbering, fact vs interpretation; query modules (published-only public queries separated from admin queries).
+- **Deliverables:** migrated local D1 with seed data; tested query layer.
+- **Depends on:** Phase 1 (Phase 2 not required).
+- **Acceptance:** unit tests for all domain logic; integration tests prove: unlimited nesting works, cycles rejected, deleting a category doesn't orphan posts silently, public queries never return drafts.
+- **Commits:** `feat(schema): implement historical content schema`, `feat(taxonomy): add self-referencing category tree`, `feat(citations): add sources, citations and footnote numbering`, `test(db): cover taxonomy and draft isolation`.
+
+### Phase 4 — Historical Connections Engine
+- **Objectives:** typed, stored-once, bidirectional relationships.
+- **Tasks:** `relation_types` seed; normalization for symmetric types; connect/disconnect/change-type queries; backlink derivation; grouped "connections" view model per post (outgoing + incoming with correct labels).
+- **Deliverables:** `src/domain/connections.ts` + `src/db/queries/connections.ts`.
+- **Depends on:** Phase 3.
+- **Acceptance:** tests: A→B predecessor shows on B as consequence; symmetric A–B stored once regardless of direction; duplicates rejected; self-links rejected; deleting a post removes its relations; adding a relation type needs no migration.
+- **Commits:** `feat(connections): add relation types and normalized storage`, `feat(connections): derive backlinks with inverse labels`, `test(connections): cover symmetry, duplicates and cascades`.
+
+### Phase 5 — Public Blog UI & Accessibility
+- **Objectives:** the reader experience, fully static.
+- **Tasks:** home, article page (editorial layout, inline citations, footnotes with back-links, bibliography split primary/secondary, published/updated dates, fact/interpretation styling), connections panel with keyboard-accessible hover/focus previews, category index + collapsible tree + breadcrumbs + filtering, per-post presentation overrides, YouTube facade, responsive images, RSS, sitemap, OG meta, 404; subtle micro-interactions honoring reduced motion.
+- **Deliverables:** complete public site prerendered from seed data.
+- **Depends on:** Phases 2–4.
+- **Acceptance:** axe zero violations on every template; full keyboard walkthrough; Lighthouse budgets in CLAUDE.md §7 met; JS ≤ 15 KB gz per article; works with JS disabled (except likes/previews).
+- **Commits:** `feat(article): add editorial article layout`, `feat(citations): render footnotes and bibliography`, `feat(connections): add connections panel and previews`, `feat(taxonomy): add category browsing and breadcrumbs`, `feat(seo): add rss, sitemap and meta`, `perf(media): add responsive images and youtube facade`.
+
+### Phase 6 — Admin Dashboard
+- **Objectives:** effortless content management (behind a temporary dev-only guard until Phase 7).
+- **Tasks:** post list/filters; editor (format per decision) with slug management, draft/publish, dates, cover, presentation controls with live preview + contrast check; source library + citation picker + footnote management; media upload (per ADR-003) with required alt text; connections UI (search post, pick type, connect/disconnect, view backlinks); category tree manager (create/rename/move/reorder/delete with safety prompts); "rebuild site" button + pending-changes indicator.
+- **Deliverables:** `/admin` fully functional against local D1.
+- **Depends on:** Phases 3–5.
+- **Acceptance:** E2E: create draft → add citations, category, connection → publish → appears on rebuilt public site; drafts never appear; admin UI keyboard accessible; all inputs Zod-validated server-side.
+- **Commits:** one per area, e.g. `feat(admin): add post editor`, `feat(admin): add source and citation manager`, `feat(admin): add connections manager`, `feat(admin): add category tree manager`, `feat(admin): add presentation controls`, `feat(admin): add media manager`, `feat(admin): trigger rebuild on publish`.
+
+### Phase 7 — Admin Authentication & Anonymous Likes
+- **Objectives:** lock down admin; ship likes.
+- **Tasks:** implement ADR-002 option chosen; sessions, login rate limit, logout, revoke-all; middleware guard + per-handler checks; CSRF origin checks; security headers/CSP; likes endpoint with Turnstile, salted voter hash, unique constraint, per-IP rate limit; like island (progressive enhancement, aria-pressed, live region).
+- **Deliverables:** secured admin; working likes.
+- **Depends on:** Phase 6.
+- **Acceptance:** tests: every admin route/endpoint returns 401/redirect without session; expired/forged sessions rejected; brute-force lockout works; duplicate like ignored; rate limit enforced; no raw IPs stored; secrets absent from bundles (grep of `dist/`).
+- **Commits:** `feat(auth): add admin login and sessions`, `feat(auth): guard admin routes in middleware`, `feat(security): add csp and security headers`, `feat(likes): add anonymous like endpoint with turnstile`, `feat(likes): add accessible like button`.
+
+### Phase 8 — Testing, Security & Optimization
+- **Objectives:** harden before launch.
+- **Tasks:** full E2E suite + axe; security review (authz matrix, input validation, CSP, sanitizer, dependency audit); performance pass (fonts, images, critical CSS, JS budget); D1 query/index review; free-tier usage estimate; backup/export script (D1 export to SQL committed or downloaded); document security assumptions & limitations.
+- **Deliverables:** green CI-equivalent `npm run check:all`; `docs/security.md`; `docs/operations.md`.
+- **Depends on:** Phases 1–7.
+- **Acceptance:** all budgets met; zero axe violations; `npm audit` no high/critical; restore-from-export tested.
+- **Commits:** `test(e2e): add reader and admin journeys`, `fix(security): …` (as needed), `perf(...)`, `docs(security): document security model`, `chore(ops): add d1 export script`.
+
+### Phase 9 — Deployment to Cloudflare Pages
+- **Objectives:** live site at `*.pages.dev` (custom domain optional, only if free/owned).
+- **Tasks:** connect GitHub repo to Pages; set secrets; apply remote migrations; create deploy hook; set production/preview environments (preview uses separate D1 DB); smoke test; enable Time Travel awareness in ops doc.
+- **Deliverables:** production deployment; runbook.
+- **Depends on:** Phase 8.
+- **Acceptance:** production passes smoke E2E; admin login works only for owner; no card added anywhere; usage dashboards checked after 48 h.
+- **Commits:** `ci(deploy): configure cloudflare pages build`, `chore(db): apply production migrations`, `docs(ops): add deployment runbook`.
+
+---
+
+## Decisions needed from the owner (before Phase 1)
+
+1. **Admin login method** — built-in password + Turnstile + D1 sessions (recommended), or GitHub OAuth locked to your account? (Cloudflare Access was dropped: it requires payment details at signup.)
+2. **Media storage** — start with images committed to the repo via the dashboard (recommended, guaranteed no card), or check whether your Cloudflare account can enable R2 without adding a card?
+3. **Article body format** — Markdown/MDX-style text with citation shortcodes (simpler, diffable, recommended) or a WYSIWYG rich-text editor (friendlier, heavier admin bundle)?

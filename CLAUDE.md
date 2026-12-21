@@ -1,0 +1,179 @@
+# CLAUDE.md — Naqsh
+
+Guidance for Claude (and any contributor) working in this repository. Read this before every change. The phased roadmap and architecture decisions live in [`PLAN.md`](./PLAN.md).
+
+## 1. What Naqsh is
+
+Naqsh is a public historical data and research blog. Its defining traits:
+
+- **Research integrity** — every article can carry inline citations, footnotes, a bibliography, and sources classified as *primary* or *secondary*. Documented facts are visually distinguishable from interpretation.
+- **Historical connections** — typed, stored-once relationships between articles (predecessor, consequence, related person, contrasting account, …) with automatically derived backlinks.
+- **Deep taxonomy** — unlimited-depth, self-referencing categories with breadcrumbs and collapsible trees.
+- **One admin, many readers** — a single administrator manages everything through a dashboard; readers are anonymous and can only "like" posts.
+
+Not in scope unless the owner approves: reader accounts, comments, newsletters, search services, analytics, i18n.
+
+## 2. The $0 policy (non-negotiable)
+
+- No paid APIs, subscriptions, paid fonts/icons/analytics, or services that **require a credit card** — even if the card would never be charged.
+- Before adding any external service, verify its free tier in the official docs and record it in `PLAN.md` (ADR section).
+- Every free-tier limit the project depends on must be listed in `PLAN.md` → "Free-tier limits we live within". If a feature would push us near a limit, stop and discuss.
+- Never introduce a paid dependency or service without explicit written approval from the owner.
+
+## 3. Technology stack (proposed — see ADR-001…004 in PLAN.md)
+
+Versions verified with `npm view` on 2026-12-21. Pin exact versions when installing; re-verify at install time.
+
+| Concern | Choice | Version |
+|---|---|---|
+| Framework | Astro (static output for public pages, on-demand routes only for `/admin` and `/api`) | astro 7.5.2 |
+| Hosting adapter | `@astrojs/cloudflare` | 15.0.0 |
+| Hosting | Cloudflare Pages (+ Pages Functions) | — |
+| Database | Cloudflare D1 (SQLite) | — |
+| ORM / migrations | Drizzle ORM + drizzle-kit | 0.45.4 / 0.31.11 |
+| Validation | Zod | 4.6.7 |
+| CLI / local dev | Wrangler | 4.176.0 |
+| Unit/integration tests | Vitest | 5.1.2 |
+| E2E + accessibility | Playwright + @axe-core/playwright | 1.66.1 / 4.14.1 |
+| Bot protection | Cloudflare Turnstile (free, no card) | — |
+| Fonts | Self-hosted open-licence fonts (OFL), subset `woff2` | — |
+
+Package manager: **npm** (Node 22 LTS). Do not add pnpm/yarn/bun lockfiles.
+
+Open decisions (owner to confirm, see PLAN.md §"Decisions needed"): admin auth method, media storage, editor format.
+
+## 4. Folder organization
+
+```
+/
+├─ CLAUDE.md, PLAN.md, README.md, LICENSE
+├─ astro.config.mjs        # framework config only — no site values here
+├─ wrangler.toml           # Cloudflare bindings (D1, vars). No secrets.
+├─ drizzle/                # generated SQL migrations (committed, never hand-edited after apply)
+├─ public/                 # static files served as-is (favicons, robots.txt, fonts)
+├─ src/
+│  ├─ config/              # SINGLE SOURCE OF TRUTH for non-visual config
+│  │  ├─ site.config.ts    # site name, tagline, copy, social links, default meta
+│  │  ├─ routes.ts         # every URL/path builder in the app
+│  │  ├─ navigation.ts     # nav items (labels reference routes.ts)
+│  │  └─ features.ts       # feature flags
+│  ├─ styles/
+│  │  ├─ tokens.css        # SINGLE SOURCE OF TRUTH for visual values
+│  │  └─ global.css        # resets + element defaults, consumes tokens only
+│  ├─ db/
+│  │  ├─ schema.ts         # all tables, enums, relations (Drizzle)
+│  │  ├─ types.ts          # inferred row/insert types re-exported from schema
+│  │  └─ queries/          # one module per domain: posts, categories, sources, connections, likes
+│  ├─ domain/              # pure logic, no I/O (slugify, tree building, relation normalization, citation numbering)
+│  ├─ server/              # server-only code: auth, sessions, rate limit, validation schemas
+│  ├─ components/
+│  │  ├─ public/           # reader-facing components
+│  │  ├─ admin/            # dashboard components
+│  │  └─ shared/           # truly shared primitives
+│  ├─ layouts/
+│  ├─ pages/
+│  │  ├─ (public routes)   # prerendered
+│  │  ├─ admin/            # on-demand, auth-guarded
+│  │  └─ api/              # on-demand endpoints (likes, admin mutations)
+│  └─ middleware.ts        # admin guard + security headers
+└─ tests/
+   ├─ unit/                # mirrors src/domain, src/server
+   ├─ integration/         # queries against a local D1 (miniflare)
+   └─ e2e/                 # Playwright + axe
+```
+
+Rules:
+- `src/domain/` must stay pure (no DB, no fetch, no Astro imports) so it is trivially unit-testable.
+- `src/server/` and `src/db/` must never be imported by client-side scripts. Admin code never ships to public pages.
+- One module per concern. If a file passes ~300 lines, split by domain, not by "utils".
+- No `utils.ts`/`helpers.ts` dumping grounds.
+
+## 5. Single Source of Truth
+
+| To change… | Edit only… |
+|---|---|
+| Color, font, size, spacing, radius, shadow, z-index, breakpoint, motion duration/easing | `src/styles/tokens.css` |
+| Site name, tagline, footer text, default SEO, social links | `src/config/site.config.ts` |
+| Any URL or path | `src/config/routes.ts` |
+| Nav labels and order | `src/config/navigation.ts` |
+| Turn a feature on/off | `src/config/features.ts` |
+| Table, column, enum (e.g. source kind, relation type seeds) | `src/db/schema.ts` (+ generated migration) |
+| Input validation shape | the Zod schema next to the server handler, derived from `schema.ts` where possible |
+
+Enforcement:
+- Components use `var(--token)` — never raw hex, px spacing, ms durations, or font names. (A lint/grep check is added in Phase 2.)
+- Links are built with `routes.ts` helpers — never string-concatenated paths.
+- Per-post presentation overrides (accent color, layout, cover style) are **data** stored on the post and applied as CSS custom properties that override tokens; allowed values are an enum in `schema.ts`.
+- Do not build a giant config object. Each file owns one domain; don't add indirection layers on top of them.
+
+## 6. Coding conventions
+
+- TypeScript `strict: true`. No `any` without a one-line reason comment.
+- Prefer platform features (HTML, CSS, Web APIs, Astro built-ins) over libraries.
+- Components: `.astro` by default. Interactive islands use vanilla TS or tiny scripts; a UI framework (e.g. Preact) only with a documented reason in PLAN.md.
+- Names: `kebab-case` files, `PascalCase` components, `camelCase` functions, `snake_case` DB columns.
+- Comments explain *why*, not *what*. Known shortcuts get `// shortcut: <limit>, <when to upgrade>`.
+- Errors: never swallow. Server handlers return typed error responses; admin UI shows them.
+
+### Dependency rules
+- Every new dependency needs: a reason it can't be done in <~30 lines, licence check (MIT/Apache/BSD/ISC/OFL), and size impact on public pages (should be 0 KB for server/admin-only deps).
+- Verify the latest stable version via `npm view <pkg> version` before installing; pin exact versions.
+- Remove dependencies that stop being used in the same commit.
+
+## 7. Performance & accessibility standards
+
+Performance budgets (public pages, mobile, Lighthouse):
+- Performance ≥ 95, Accessibility = 100, Best Practices ≥ 95, SEO ≥ 95.
+- JavaScript shipped on an article page: ≤ 15 KB gzipped total (like button + connection previews).
+- LCP < 2.0 s, CLS < 0.05 on throttled 4G.
+- Fonts: ≤ 2 families, subset `woff2`, `font-display: swap`, preload the body font only.
+- Images: responsive `srcset`, modern formats, explicit width/height, lazy below the fold.
+
+Accessibility (WCAG 2.2 AA):
+- Semantic HTML first (`article`, `nav`, `aside`, `figure`, `cite`, `ol` for footnotes).
+- Every interactive element is keyboard-reachable with a visible focus style from tokens.
+- Footnote references and back-references are real links, announced correctly.
+- Category trees use `details/summary` or a correct ARIA tree pattern.
+- All motion is wrapped so `prefers-reduced-motion: reduce` disables non-essential animation (motion tokens collapse to 0).
+- Color contrast ≥ 4.5:1 for text; accent overrides are validated against background before saving.
+
+## 8. Security requirements
+
+- **Public/admin separation**: public pages are prerendered from *published* rows only; drafts never reach the static build or any public endpoint.
+- Every `/admin/*` page and every mutating `/api/*` endpoint checks the admin session **server-side** in middleware *and* in the handler (defence in depth).
+- No public registration. Exactly one admin identity.
+- Secrets (password hash/pepper, session signing key, Turnstile secret, any API token) live only in Cloudflare secrets / `.dev.vars` (git-ignored). Never in `wrangler.toml`, client code, or commits.
+- Sessions: random 256-bit IDs, stored hashed in D1, `HttpOnly; Secure; SameSite=Strict` cookies, absolute + idle expiry, rotation on login, server-side revocation on logout.
+- CSRF: `SameSite=Strict` plus Origin check on every mutating request.
+- Validate all input with Zod at the server boundary. Use parameterized queries only (Drizzle).
+- Rich text/HTML from the editor is sanitized on save with an allowlist; YouTube embeds are rebuilt from a validated video ID (`youtube-nocookie.com`), never stored as raw iframe HTML.
+- Security headers via middleware: strict CSP, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `frame-ancestors 'none'`.
+- Likes: anonymous, deduplicated by a salted hash (never raw IPs), Turnstile-verified, rate-limited.
+- Document every security assumption in `PLAN.md` → "Security model".
+
+## 9. Git conventions
+
+- Conventional commits: `type(scope): summary` — types `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `perf`, `style`, `build`, `ci`.
+- Atomic commits: one logical change each. Never mix unrelated features.
+- Commit and push after every meaningful, verified change.
+- Before pushing: `git fetch` and confirm `origin/main` has not moved unexpectedly.
+- **Never** force-push, rebase published history, `reset --hard` over user work, or amend pushed commits.
+- If the working tree is dirty with unknown changes, the branch is unexpected, or the remote has unreviewed commits: **stop and report**.
+- Never commit `.dev.vars`, `.env*`, `.wrangler/`, `node_modules/`, or build output.
+
+## 10. Testing & verification
+
+- `src/domain/` logic: unit tests (Vitest) written alongside the code — slugify, category tree/breadcrumbs, cycle prevention, relation normalization/backlinks, citation numbering, like-hash.
+- `src/db/queries/`: integration tests against a local D1 via Wrangler/Miniflare.
+- Auth & authorization: tests that every admin route rejects unauthenticated requests, and that drafts are never returned by public queries.
+- E2E (Playwright): read an article, follow a footnote and back, follow a connection, browse the category tree, like a post; admin create → publish → appears publicly.
+- Accessibility: axe run on every public template in E2E; zero violations.
+- A phase is "done" only when `npm run check` (types + lint + unit + integration) passes and its acceptance criteria in PLAN.md are met. Report failures honestly with output.
+
+## 11. Workflow rules for Claude
+
+- Work one approved phase at a time (see PLAN.md). Do not start the next phase without explicit approval.
+- Read the relevant code and this file before changing anything; update this file when a convention changes.
+- Smallest complete change: no speculative features, abstractions, or options nobody asked for.
+- Never overwrite or discard existing user work. Ask before deleting files.
+- When a free-tier fact matters, check the official docs instead of relying on memory, and record the date checked.

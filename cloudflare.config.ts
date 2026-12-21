@@ -15,6 +15,8 @@ export default defineConfig(() => ({
       GITHUB_REPO: bindings.text('ahmxad/Naqsh'),
       GITHUB_BRANCH: bindings.text('main'),
       GITHUB_MEDIA_TOKEN: bindings.secret(),
+      // Workers Builds deploy hook behind "Rebuild site" (ADR-004); its URL is a credential.
+      DEPLOY_HOOK_URL: bindings.secret(),
     },
   },
 }));

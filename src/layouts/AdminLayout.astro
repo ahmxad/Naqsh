@@ -1,8 +1,11 @@
 ---
+import { env } from 'cloudflare:workers';
 import { Font } from 'astro:assets';
 import { site } from '../config/site.config';
 import { adminRoutes, routes } from '../config/routes';
 import { NOTICE_PARAM, type FormError } from '../server/forms';
+import { createDb } from '../db/client';
+import { getSiteStatus } from '../db/queries/admin/site';
 import '../styles/tokens.css';
 import '../styles/global.css';
 import '../styles/admin.css';
@@ -16,6 +19,7 @@ interface Props {
 const { title, formError } = Astro.props;
 const notice = Astro.url.searchParams.get(NOTICE_PARAM);
 const current = Astro.url.pathname;
+const status = await getSiteStatus(createDb(env.DB));
 const sections = [
   { label: 'Posts', href: adminRoutes.posts() },
   { label: 'Sources', href: adminRoutes.sources() },
@@ -45,7 +49,11 @@ const isCurrent = (href: string) => (href === adminRoutes.posts() ? current === 
           {sections.map((s) => <li><a href={s.href} aria-current={isCurrent(s.href) ? 'page' : undefined}>{s.label}</a></li>)}
         </ul>
       </nav>
-      <slot name="status" />
+      <form method="post" action={adminRoutes.rebuild()} class="rebuild">
+        <input type="hidden" name="back" value={current} />
+        <span class="status" data-pending={status.pending}>{status.pending ? 'Changes not yet on the public site' : 'Public site is up to date'}</span>
+        <button class="secondary">Rebuild site</button>
+      </form>
       <a href={routes.home()}>View site</a>
     </header>
     <main id="main" tabindex="-1">
@@ -85,6 +93,22 @@ const isCurrent = (href: string) => (href === adminRoutes.posts() ? current === 
   [aria-current='page'] {
     font-weight: var(--weight-semibold);
     text-decoration-thickness: var(--border-width-accent);
+  }
+  .rebuild {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .rebuild button {
+    padding: var(--space-1) var(--space-3);
+  }
+  .status {
+    color: var(--color-text-muted);
+  }
+  .status[data-pending='true'] {
+    color: var(--color-interpretation);
+    font-weight: var(--weight-semibold);
   }
   main {
     width: 100%;

@@ -25,7 +25,7 @@ describe('migrations', () => {
 
   it('creates the content tables', async () => {
     const { results } = await d1.prepare("select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name not like '\\_cf\\_%' escape '\\' order by name").all<{ name: string }>();
-    expect(results.map((r) => r.name)).toEqual(['categories', 'media', 'notes', 'post_categories', 'posts', 'relation_types', 'relations', 'sources']);
+    expect(results.map((r) => r.name)).toEqual(['categories', 'media', 'notes', 'post_categories', 'posts', 'relation_types', 'relations', 'site_status', 'sources']);
   });
 
   it('declares the foreign keys the data model relies on', async () => {

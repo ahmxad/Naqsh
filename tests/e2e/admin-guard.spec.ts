@@ -7,4 +7,5 @@ test('a production build answers every admin path with 404', async ({ request })
     expect((await request.get(path)).status(), path).toBe(404);
   }
   expect((await request.post(adminRoutes.newPost(), { form: { intent: 'create', title: 'x' } })).status()).toBe(404);
+  expect((await request.post(adminRoutes.rebuild(), { form: { back: '/admin/' } })).status()).toBe(404);
 });

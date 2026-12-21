@@ -16,6 +16,7 @@ export type DomainErrorCode =
   | 'unsupported_image'
   | 'duplicate_media'
   | 'missing_alt'
+  | 'rebuild_unavailable'
   | 'not_found';
 
 /** An expected, user-correctable failure (the admin UI shows `message`). */

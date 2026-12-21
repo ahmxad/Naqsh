@@ -207,3 +207,17 @@ export const relations = sqliteTable(
     check('relations_no_self_link', sql`${t.fromPostId} <> ${t.toPostId}`),
   ],
 );
+
+/**
+ * Single row (id = 1) tracking whether the public site is behind the database: admin edits set
+ * content_changed_at, the dashboard's "Rebuild site" sets rebuild_requested_at (ADR-004).
+ */
+export const siteStatus = sqliteTable(
+  'site_status',
+  {
+    id: integer('id').primaryKey(),
+    contentChangedAt: integer('content_changed_at', { mode: 'timestamp_ms' }),
+    rebuildRequestedAt: integer('rebuild_requested_at', { mode: 'timestamp_ms' }),
+  },
+  (t) => [check('site_status_single_row', sql`${t.id} = 1`)],
+);

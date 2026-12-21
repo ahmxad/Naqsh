@@ -26,6 +26,7 @@ export const adminRoutes = {
   sources: () => '/admin/sources/',
   categories: () => '/admin/categories/',
   media: () => '/admin/media/',
+  rebuild: () => '/admin/rebuild/',
 } as const;
 
 /** Paths served by the Worker on demand (also listed as runWorkerFirst in cloudflare.config.ts). */

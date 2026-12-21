@@ -1,6 +1,6 @@
 # PLAN.md — Naqsh Implementation Plan
 
-Status: **Phase 0 complete (planning only). Awaiting owner approval before Phase 1.**
+Status: **Phase 1 in progress** (Phase 0 approved 2026-12-21).
 Conventions and rules: see [`CLAUDE.md`](./CLAUDE.md).
 Free-tier facts below were checked against official docs on **2026-12-21**. Re-check before relying on them.
 
@@ -14,15 +14,15 @@ Free-tier facts below were checked against official docs on **2026-12-21**. Re-c
         static HTML/CSS (CDN, unlimited)                  /admin/* (on-demand)
                      │                                           │
             ┌────────┴────────┐                         auth middleware
-            │ Cloudflare Pages│ ◄── build reads published ──┐    │
+            │ CF Workers      │ ◄── build reads published ──┐    │
             │  static assets  │     rows from D1 at build   │    │
             └────────┬────────┘                             │    ▼
                      │ tiny islands                    ┌────┴──────────┐
                      ▼                                 │ Cloudflare D1 │
-            /api/likes (Pages Function) ─────────────► │   (SQLite)    │
+            /api/likes (Worker route) ───────────────► │   (SQLite)    │
               Turnstile + rate limit                   └───────────────┘
                                                               ▲
-            "Publish" in admin ── Pages deploy hook ── rebuild static site
+            "Publish" in admin ── Workers Builds deploy hook ── rebuild static site
 ```
 
 Key idea: **public pages are prerendered static HTML** (served free and without request caps from the CDN). Only the like endpoint and the admin dashboard run as Functions, which keeps us far under the Workers free quota (100,000 requests/day) and D1 read quota. Publishing triggers a rebuild via a Pages deploy hook (500 builds/month on Free is ample for a one-person blog; changes are batched if needed).
@@ -31,10 +31,10 @@ Key idea: **public pages are prerendered static HTML** (served free and without 
 
 ## ADR-001 — Database: Cloudflare D1 vs Supabase
 
-**Status:** Proposed (owner approval pending) · **Date:** 2026-12-21
+**Status:** Accepted · **Date:** 2026-12-21
 
 ### Context
-Naqsh needs relational data (posts, nested categories, sources, citations, typed many-to-many connections, likes), one admin login, media storage, and must stay $0 with no credit card, hosted on Cloudflare Pages.
+Naqsh needs relational data (posts, nested categories, sources, citations, typed many-to-many connections, likes), one admin login, media storage, and must stay $0 with no credit card, hosted on Cloudflare (Workers, see ADR-005).
 
 ### Verified free-tier facts
 
@@ -65,13 +65,13 @@ Naqsh needs relational data (posts, nested categories, sources, citations, typed
 | Relational modelling | SQLite: FKs, unique constraints, recursive CTEs (category trees), triggers | Postgres: richer types, RLS, `ltree` |
 | Media storage | Separate (R2 / other — see ADR-003) | 1 GB included |
 | Security | Binding only accessible server-side; no public endpoint, no keys to leak | Public anon key + RLS; service-role key must never leak; RLS mistakes expose drafts |
-| Pages integration | Native binding, same vendor, local dev via Wrangler | External HTTP; extra secrets; extra latency |
+| Cloudflare integration | Native binding, same vendor, local dev via Wrangler | External HTTP; extra secrets; extra latency |
 | Maintainability | One vendor, one dashboard, SQL migrations via drizzle-kit | Two vendors, two sets of credentials |
 | Scalability (realistic) | Static pages absorb traffic; D1 only serves likes + admin | Fine, but unneeded |
 | Main limitation | 100k writes/day, 500 MB/DB, no built-in auth or storage | 7-day pause, no backups, 2 projects |
 
 ### Decision (proposed)
-**Use Cloudflare D1.** The inactivity pause and lack of backups make Supabase Free a poor fit for a research archive that may go weeks without edits. Supabase's main advantage (auth + storage) matters little for a single-admin site. D1 has no public attack surface, binds natively to Pages, and its limits are far above what a static-first blog consumes.
+**Use Cloudflare D1.** The inactivity pause and lack of backups make Supabase Free a poor fit for a research archive that may go weeks without edits. Supabase's main advantage (auth + storage) matters little for a single-admin site. D1 has no public attack surface, binds natively to Workers, and its limits are far above what a static-first blog consumes.
 
 ### Consequences
 - We own a small, well-tested admin auth module (ADR-002).
@@ -82,7 +82,7 @@ Naqsh needs relational data (posts, nested categories, sources, citations, typed
 
 ## ADR-002 — Admin authentication
 
-**Status:** Proposed — **owner decision needed**
+**Status:** Accepted by default (option 1) — owner may still override before Phase 7
 
 Finding: **Cloudflare Access (Zero Trust Free) requires entering payment details during onboarding**, even though it doesn't charge ("this step is still needed but you will not be charged" — Cloudflare One setup docs, 2026-10-12). That violates the no-card rule, so it's dropped from the plan.
 
@@ -102,10 +102,10 @@ Options:
 
 ## ADR-003 — Media storage
 
-**Status:** Proposed — **owner decision needed**
+**Status:** Accepted by default (repo-based media) — owner may still override before Phase 6
 
 - **R2** free tier: 10 GB-month storage, 1M Class A, 10M Class B ops/month, free egress. Enabling R2 goes through a "checkout flow"; Cloudflare's docs read for this ADR don't state whether a card is required, and in practice it commonly asks for a payment method. **Treat as "may require a card" until the owner checks their dashboard.**
-- **Fallback (no card): media in the Git repository.** The admin "upload" commits the image to the repo via the GitHub API (fine-grained token scoped to this repo, stored as a secret); Astro optimizes it at build into responsive `srcset` images. Limits: Pages 25 MiB per file, 20,000 files per site; GitHub recommends repos stay < 1 GB. Fine for an editorial blog with optimized images.
+- **Fallback (no card): media in the Git repository.** The admin "upload" commits the image to the repo via the GitHub API (fine-grained token scoped to this repo, stored as a secret); Astro optimizes it at build into responsive `srcset` images. Limits: 25 MiB per static asset, 20,000 assets per Worker version on Free (re-verify in Phase 6); GitHub recommends repos stay < 1 GB. Fine for an editorial blog with optimized images.
 - YouTube: never stored — only validated video IDs, rendered with `youtube-nocookie.com` behind a click-to-load facade.
 - D1 BLOBs rejected: would eat the 500 MB DB limit.
 
@@ -115,14 +115,25 @@ Recommendation: start with **repo-based media** (zero risk to the $0 rule); swit
 
 ## ADR-004 — Rendering strategy & framework
 
-**Status:** Proposed
+**Status:** Accepted
 
 - **Astro 7** with `@astrojs/cloudflare`: public routes `prerender = true`; `/admin/*` and `/api/*` rendered on demand.
 - Build reads published content from D1 (via Wrangler's platform proxy / D1 HTTP API with a read-scoped token). Drafts are filtered in the query layer, so they cannot enter the build.
-- Publish/unpublish/edit triggers a **Pages deploy hook**. Budget: 500 builds/month; dashboard shows "pending changes, rebuild now" so edits can be batched.
+- Publish/unpublish/edit triggers a **Workers Builds deploy hook**. Budget: 3,000 build minutes/month; dashboard shows "pending changes, rebuild now" so edits can be batched.
 - Like counts: baked into HTML at build; the like island fetches the live count lazily (one small request) and updates after a like.
 - Why not full SSR: every page view would consume Workers requests (100k/day cap) and D1 reads, and add latency. Static is faster, cheaper, and safer.
-- Note: Cloudflare is steering new projects toward Workers Static Assets; Pages remains supported and is the stated target. Migration later is mechanical (same adapter).
+- To verify in Phase 5: how the build-time prerender reaches the *remote* D1 (the adapter prerenders inside workerd with the Worker's bindings; it accepts a `remoteBindings` option).
+
+---
+
+## ADR-005 — Hosting: Cloudflare Workers instead of Pages
+
+**Status:** Accepted (owner, 2026-12-21) · supersedes the "Cloudflare Pages" target
+
+- `@astrojs/cloudflare` 15.0.0 (released 2026-12-11) deploys only to **Cloudflare Workers with Static Assets**. The last adapter supporting Pages is 12.6.13, which needs Astro 5.
+- Same free plan, no card: "Requests to static assets are free and unlimited"; on-demand routes count toward 100,000 requests/day. Git deploys via Workers Builds (3,000 build minutes/month, 1 concurrent).
+- The adapter reads only `cloudflare.config.ts` (new `cf/config` format) and ignores `wrangler.toml`.
+- Adapter defaults we turn off: KV-backed Astro sessions (`session: false`; admin sessions live in D1, ADR-002) and the Cloudflare Images binding (images are optimized at build with `imageService: 'compile'`).
 
 ---
 
@@ -144,7 +155,8 @@ Recommendation: start with **repo-based media** (zero risk to the $0 rule); swit
 ## Free-tier limits we live within
 
 - Workers/Functions: 100,000 requests/day, 10 ms CPU/request, 128 MB memory (2026-12-17).
-- Pages: 500 builds/month, 1 concurrent, 20 min timeout, 20,000 files, 25 MiB/file (2026-11-28). Static asset requests are free.
+- Workers Static Assets: "Requests to static assets are free and unlimited" (2026-11-12).
+- Workers Builds: 3,000 build minutes/month, 1 concurrent, 20 min timeout; deploy hooks 10/min per Worker (2026-10-28).
 - D1: 5M reads/day, 100k writes/day, 500 MB/DB, 5 GB total, 50 queries per invocation.
 - Turnstile: free, unlimited challenges, 20 widgets.
 - R2 (if approved): 10 GB-month, 1M Class A, 10M Class B/month.
@@ -157,11 +169,11 @@ Each phase ends with: all checks green, acceptance criteria met, commits pushed,
 
 ### Phase 1 — Environment Setup & Final Architecture
 - **Objectives:** working skeleton with the decided stack; no features.
-- **Tasks:** confirm ADR decisions; re-verify versions; `npm create astro` (minimal), add adapter, Wrangler, TypeScript strict, Vitest; `wrangler.toml` with D1 binding; `.gitignore` (`.dev.vars`, `.wrangler`, `dist`); `npm run check` script; create D1 database (local + remote); README dev instructions.
+- **Tasks:** confirm ADR decisions; re-verify versions; minimal Astro project, add adapter, Wrangler, TypeScript strict, Vitest; `cloudflare.config.ts` with D1 binding; `.gitignore` (`.dev.vars`, `.wrangler`, `dist`); `npm run check` script; local D1 database (remote one created in Phase 9, needs the owner's `wrangler login`); README dev instructions.
 - **Deliverables:** `npm run dev` serves a placeholder page locally on the Cloudflare runtime; `npm run check` passes.
 - **Depends on:** Phase 0 approval + answers to decisions.
 - **Acceptance:** fresh clone → `npm ci && npm run check && npm run build` succeeds; no secrets in repo.
-- **Commits:** `chore(init): scaffold astro project with cloudflare adapter`, `chore(tooling): add typescript strict, vitest and check script`, `chore(db): configure d1 binding and wrangler`, `docs(readme): add local development guide`.
+- **Commits:** `chore(init): scaffold astro project with cloudflare adapter`, `chore(tooling): add typescript strict, vitest and check script`, `chore(db): configure d1 binding`, `docs(readme): add local development guide`.
 
 ### Phase 2 — Design Tokens & Foundation
 - **Objectives:** the visual system and config sources of truth.
@@ -219,18 +231,20 @@ Each phase ends with: all checks green, acceptance criteria met, commits pushed,
 - **Acceptance:** all budgets met; zero axe violations; `npm audit` no high/critical; restore-from-export tested.
 - **Commits:** `test(e2e): add reader and admin journeys`, `fix(security): …` (as needed), `perf(...)`, `docs(security): document security model`, `chore(ops): add d1 export script`.
 
-### Phase 9 — Deployment to Cloudflare Pages
-- **Objectives:** live site at `*.pages.dev` (custom domain optional, only if free/owned).
-- **Tasks:** connect GitHub repo to Pages; set secrets; apply remote migrations; create deploy hook; set production/preview environments (preview uses separate D1 DB); smoke test; enable Time Travel awareness in ops doc.
+### Phase 9 — Deployment to Cloudflare Workers
+- **Objectives:** live site at `*.workers.dev` (custom domain optional, only if free/owned).
+- **Tasks:** connect GitHub repo via Workers Builds; create remote D1 database; set secrets; apply remote migrations; create deploy hook; set production/preview environments (preview uses separate D1 DB); smoke test; enable Time Travel awareness in ops doc.
 - **Deliverables:** production deployment; runbook.
 - **Depends on:** Phase 8.
 - **Acceptance:** production passes smoke E2E; admin login works only for owner; no card added anywhere; usage dashboards checked after 48 h.
-- **Commits:** `ci(deploy): configure cloudflare pages build`, `chore(db): apply production migrations`, `docs(ops): add deployment runbook`.
+- **Commits:** `ci(deploy): configure workers builds`, `chore(db): apply production migrations`, `docs(ops): add deployment runbook`.
 
 ---
 
-## Decisions needed from the owner (before Phase 1)
+## Defaults adopted (owner may override)
 
-1. **Admin login method** — built-in password + Turnstile + D1 sessions (recommended), or GitHub OAuth locked to your account? (Cloudflare Access was dropped: it requires payment details at signup.)
-2. **Media storage** — start with images committed to the repo via the dashboard (recommended, guaranteed no card), or check whether your Cloudflare account can enable R2 without adding a card?
-3. **Article body format** — Markdown/MDX-style text with citation shortcodes (simpler, diffable, recommended) or a WYSIWYG rich-text editor (friendlier, heavier admin bundle)?
+The owner approved starting Phase 1 without choosing, so the recommended options are in effect:
+
+1. **Admin login** — built-in password + Turnstile + D1 sessions (alternative: GitHub OAuth locked to the owner's account). Cloudflare Access was dropped: it requires payment details at signup. Needed by Phase 7.
+2. **Media storage** — images committed to the repo via the dashboard (alternative: R2, only if it can be enabled without a card). Needed by Phase 6.
+3. **Article body format** — Markdown with citation shortcodes (alternative: WYSIWYG rich text). Needed by Phase 3.

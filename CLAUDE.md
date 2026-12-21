@@ -28,11 +28,11 @@ Versions verified with `npm view` on 2026-12-21. Pin exact versions when install
 |---|---|---|
 | Framework | Astro (static output for public pages, on-demand routes only for `/admin` and `/api`) | astro 7.5.2 |
 | Hosting adapter | `@astrojs/cloudflare` | 15.0.0 |
-| Hosting | Cloudflare Pages (+ Pages Functions) | — |
+| Hosting | Cloudflare Workers with Static Assets (ADR-005) | — |
 | Database | Cloudflare D1 (SQLite) | — |
 | ORM / migrations | Drizzle ORM + drizzle-kit | 0.45.4 / 0.31.11 |
 | Validation | Zod | 4.6.7 |
-| CLI / local dev | Wrangler | 4.176.0 |
+| CLI (D1 migrations, deploy) | Wrangler | 4.176.0 |
 | Unit/integration tests | Vitest | 5.1.2 |
 | E2E + accessibility | Playwright + @axe-core/playwright | 1.66.1 / 4.14.1 |
 | Bot protection | Cloudflare Turnstile (free, no card) | — |
@@ -48,7 +48,7 @@ Open decisions (owner to confirm, see PLAN.md §"Decisions needed"): admin auth 
 /
 ├─ CLAUDE.md, PLAN.md, README.md, LICENSE
 ├─ astro.config.mjs        # framework config only — no site values here
-├─ wrangler.toml           # Cloudflare bindings (D1, vars). No secrets.
+├─ cloudflare.config.ts    # Worker name + bindings (D1, vars). No secrets. (The adapter ignores wrangler.toml.)
 ├─ drizzle/                # generated SQL migrations (committed, never hand-edited after apply)
 ├─ public/                 # static files served as-is (favicons, robots.txt, fonts)
 ├─ src/
@@ -142,7 +142,7 @@ Accessibility (WCAG 2.2 AA):
 - **Public/admin separation**: public pages are prerendered from *published* rows only; drafts never reach the static build or any public endpoint.
 - Every `/admin/*` page and every mutating `/api/*` endpoint checks the admin session **server-side** in middleware *and* in the handler (defence in depth).
 - No public registration. Exactly one admin identity.
-- Secrets (password hash/pepper, session signing key, Turnstile secret, any API token) live only in Cloudflare secrets / `.dev.vars` (git-ignored). Never in `wrangler.toml`, client code, or commits.
+- Secrets (password hash/pepper, session signing key, Turnstile secret, any API token) live only in Cloudflare secrets / `.dev.vars` (git-ignored). Never in `cloudflare.config.ts`, client code, or commits.
 - Sessions: random 256-bit IDs, stored hashed in D1, `HttpOnly; Secure; SameSite=Strict` cookies, absolute + idle expiry, rotation on login, server-side revocation on logout.
 - CSRF: `SameSite=Strict` plus Origin check on every mutating request.
 - Validate all input with Zod at the server boundary. Use parameterized queries only (Drizzle).

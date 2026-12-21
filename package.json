@@ -9,8 +9,13 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "test": "vitest run --passWithNoTests",
-    "check": "astro check && npm test"
+    "check": "astro check",
+    "test": "vitest run --project unit --project integration --project privacy",
+    "test:unit": "vitest run --project unit",
+    "test:db": "vitest run --project integration",
+    "test:privacy": "vitest run --project privacy",
+    "test:build": "vitest run --project build",
+    "verify": "npm run check && npm test && npm run build && npm run test:build"
   },
   "dependencies": {
     "@astrojs/cloudflare": "15.0.0",
@@ -19,6 +24,7 @@
   "devDependencies": {
     "@astrojs/check": "0.9.12",
     "cf": "1.2.0",
+    "miniflare": "5.20261216.0",
     "typescript": "6.0.3",
     "vitest": "5.1.2",
     "wrangler": "4.176.0"

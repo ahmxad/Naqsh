@@ -1,0 +1,34 @@
+---
+import { copy } from '../../config/site.config';
+import { textDirection } from '../../domain/language';
+
+interface Props {
+  published: Date;
+  /** Shown only when the post changed at least a day after publication. */
+  updated?: Date;
+  lang: string;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const { published, updated, lang } = Astro.props;
+const format = (d: Date) => new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: 'UTC' }).format(d);
+// dir on <time> isolates a right-to-left date inside the English label.
+const dir = textDirection(lang);
+const showUpdated = updated && updated.getTime() - published.getTime() >= DAY_MS;
+---
+<p class="dates">
+  <span>{copy.published} <time datetime={published.toISOString()} lang={lang} dir={dir}>{format(published)}</time></span>
+  {showUpdated && <span>{copy.updated} <time datetime={updated.toISOString()} lang={lang} dir={dir}>{format(updated)}</time></span>}
+</p>
+
+<style>
+  .dates {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    margin: 0;
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+  }
+</style>

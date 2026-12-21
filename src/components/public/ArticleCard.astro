@@ -1,0 +1,64 @@
+---
+import { routes } from '../../config/routes';
+import { textDirection } from '../../domain/language';
+import PostDates from './PostDates.astro';
+
+interface Props {
+  post: { slug: string; title: string; subtitle: string | null; excerpt: string | null; lang: string; publishedAt: Date | null };
+  /** Heading level inside the list's section. */
+  level?: 'h2' | 'h3';
+}
+
+const { post, level: Heading = 'h2' } = Astro.props;
+const dir = textDirection(post.lang);
+---
+<article class="card">
+  <Heading class="title" lang={post.lang} dir={dir}><a href={routes.article(post.slug)}>{post.title}</a></Heading>
+  {post.subtitle && <p class="subtitle" lang={post.lang} dir={dir}>{post.subtitle}</p>}
+  {post.publishedAt && <PostDates published={post.publishedAt} lang={post.lang} />}
+  {post.excerpt && <p class="excerpt" lang={post.lang} dir={dir}>{post.excerpt}</p>}
+</article>
+
+<style>
+  .card {
+    position: relative;
+    padding: var(--space-4) var(--space-5);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+    transition:
+      transform var(--duration-base) var(--easing-standard),
+      box-shadow var(--duration-base) var(--easing-standard);
+  }
+  /* The whole card is clickable through the title link; only that link is in the tab order. */
+  .card:hover,
+  .card:focus-within {
+    transform: translateY(var(--lift));
+    box-shadow: var(--shadow-md);
+  }
+  .title {
+    font-size: var(--text-xl);
+    margin-block-end: var(--space-2);
+  }
+  .title a {
+    color: var(--color-text);
+    text-decoration: none;
+  }
+  .title a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-md);
+  }
+  .title a:hover {
+    text-decoration: underline;
+  }
+  .subtitle {
+    margin-block-end: var(--space-2);
+    color: var(--color-text-muted);
+  }
+  .excerpt {
+    margin: var(--space-2) 0 0;
+  }
+</style>

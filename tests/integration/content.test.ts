@@ -34,6 +34,12 @@ describe('posts', () => {
     expect(again.publishedAt?.toISOString()).toBe('2026-12-01T00:00:00.000Z');
   });
 
+  it('lists every published post by default, and pages when asked', async () => {
+    const all = await listPublishedPosts(db);
+    expect(all.length).toBeGreaterThan(2);
+    expect(await listPublishedPosts(db, { limit: 1, offset: 1 })).toEqual([all[1]]);
+  });
+
   it('lists published posts newest first', async () => {
     const dates = (await listPublishedPosts(db)).map((p) => p.publishedAt!.getTime());
     expect(dates).toEqual([...dates].sort((a, b) => b - a));

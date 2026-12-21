@@ -1,0 +1,94 @@
+---
+import { copy } from '../../config/site.config';
+import type { Note, Source } from '../../db/types';
+import { bibliography } from '../../domain/citations';
+import SourceCitation from './SourceCitation.astro';
+
+interface Props {
+  /** Referenced notes in display order (numberNotes().numbered). */
+  notes: (Pick<Note, 'key' | 'locator' | 'quote' | 'text'> & { number: number; source: Source | null })[];
+  /** Note key → ids of its references in the body (renderBody().refIds). */
+  refIds: Map<string, string[]>;
+  notesHeadingId: string;
+  lang: string;
+  dir: 'ltr' | 'rtl';
+}
+
+const { notes, refIds, notesHeadingId, lang, dir } = Astro.props;
+const { primary, secondary } = bibliography(notes.map((n) => n.source));
+const shelves = [
+  { id: 'primary-sources', label: copy.primarySources, sources: primary },
+  { id: 'secondary-sources', label: copy.secondarySources, sources: secondary },
+].filter((s) => s.sources.length > 0);
+---
+{notes.length > 0 && (
+  <section class="notes" aria-labelledby={notesHeadingId}>
+    <h2 id={notesHeadingId}>{copy.notes}</h2>
+    <ol lang={lang} dir={dir}>
+      {notes.map((note) => {
+        const refs = refIds.get(note.key) ?? [];
+        return (
+          <li id={`note-${note.key}`}>
+            {note.text && <span>{note.text} </span>}
+            {note.source && <SourceCitation source={note.source} locator={note.locator} />}
+            {note.quote && <blockquote>{note.quote}</blockquote>}
+            {refs.map((id, i) => (
+              <a class="backref" href={`#${id}`} aria-label={copy.backToReference(i + 1, refs.length)}>↩{refs.length > 1 && <sup>{i + 1}</sup>}</a>
+            ))}
+          </li>
+        );
+      })}
+    </ol>
+  </section>
+)}
+{shelves.length > 0 && (
+  <section class="sources" aria-labelledby="sources-heading">
+    <h2 id="sources-heading">{copy.sources}</h2>
+    {shelves.map((shelf) => (
+      <>
+        <h3 id={shelf.id}>{shelf.label}</h3>
+        <ul aria-labelledby={shelf.id}>
+          {shelf.sources.map((source) => <li><SourceCitation source={source} /></li>)}
+        </ul>
+      </>
+    ))}
+  </section>
+)}
+
+<style>
+  section {
+    margin-block-start: var(--space-7);
+    padding-block-start: var(--space-5);
+    border-block-start: var(--border-width) solid var(--color-border);
+    font-size: var(--text-sm);
+  }
+  h2 {
+    font-size: var(--text-xl);
+  }
+  h3 {
+    font-size: var(--text-base);
+    margin-block: var(--space-4) var(--space-2);
+  }
+  ol,
+  ul {
+    margin: 0;
+    padding-inline-start: var(--space-5);
+  }
+  li {
+    margin-block: var(--space-2);
+  }
+  /* Highlight the note or reference a reader just jumped to. */
+  li:target {
+    background: var(--color-selection);
+    border-radius: var(--radius-sm);
+  }
+  blockquote {
+    margin: var(--space-1) 0;
+    padding-inline-start: var(--space-3);
+    border-inline-start: var(--border-width-accent) solid var(--color-border);
+    font-style: italic;
+  }
+  .backref {
+    margin-inline-start: var(--space-1);
+  }
+</style>

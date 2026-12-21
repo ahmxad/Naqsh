@@ -14,7 +14,7 @@ INSERT INTO sources (id, kind, title, authors, publisher, published, year, url, 
   (1, 'primary', 'Kitāb al-Fihrist', 'Ibn al-Nadīm', NULL, 'c. 987 CE', 987, NULL, NULL),
   (2, 'secondary', 'Greek Thought, Arabic Culture: The Graeco-Arabic Translation Movement in Baghdad and Early ʿAbbāsid Society', 'Gutas, Dimitri', 'Routledge', '1998', 1998, NULL, NULL),
   (3, 'primary', 'Jāmiʿ al-tawārīkh', 'Rashīd al-Dīn', NULL, 'early 14th century CE', 1307, NULL, NULL),
-  (4, 'secondary', 'The Court of the Caliphs', 'Kennedy, Hugh', 'Weidenfeld & Nicolson', '2004', 2004, NULL, NULL),
+  (4, 'secondary', 'The Court of the Caliphs', 'Kennedy, Hugh', 'Weidenfeld & Nicolson', '2004', 2004, 'https://archive.org/details/courtofcaliphsri0000kenn', '2026-12-01'),
   (5, 'primary', 'al-Muqaddimah', 'Ibn Khaldūn', NULL, '1377 CE', 1377, NULL, NULL);
 --> statement-breakpoint
 INSERT INTO posts (id, slug, title, subtitle, excerpt, body, status, published_at) VALUES (1, 'house-of-wisdom-in-abbasid-baghdad', 'The House of Wisdom in Abbasid Baghdad', 'Libraries, patrons and translators', 'How caliphal patronage drew scholars and manuscripts to Baghdad.', 'Under the early Abbasids, Baghdad became a centre for translating Greek, Syriac and Persian works into Arabic.[^fihrist]
@@ -23,9 +23,15 @@ Historians now read the movement as driven by local social and political needs r
 
 The Fihrist lists many of the translators by name.[^fihrist]', 'published', 1793610000000);
 --> statement-breakpoint
-INSERT INTO posts (id, slug, title, subtitle, excerpt, body, status, published_at) VALUES (2, 'mongol-siege-of-baghdad-1258', 'The Mongol Siege of Baghdad, 1258', NULL, 'The fall of the Abbasid capital to Hülegü’s army.', 'In February 1258 the army of Hülegü took Baghdad and ended the Abbasid caliphate there.[^rashid]
+INSERT INTO posts (id, slug, title, subtitle, excerpt, body, status, published_at) VALUES (2, 'mongol-siege-of-baghdad-1258', 'The Mongol Siege of Baghdad, 1258', NULL, 'The fall of the Abbasid capital to Hülegü’s army.', '## The siege
 
-Modern accounts weigh the chroniclers’ figures with caution.[^kennedy]', 'published', 1795165200000);
+> [!fact]
+> In February 1258 the army of Hülegü took Baghdad and ended the Abbasid caliphate there.[^rashid]
+
+> [!interpretation]
+> The scale of the killing reported by the chroniclers is probably exaggerated; modern accounts weigh their figures with caution.[^kennedy]
+
+https://www.youtube.com/watch?v=aqzpX1fN0kM', 'published', 1795165200000);
 --> statement-breakpoint
 INSERT INTO posts (id, slug, title, subtitle, excerpt, body, lang, status, published_at) VALUES (3, 'ابن-خلدون-والمقدمة', 'ابن خلدون والمقدمة', NULL, 'مدخل إلى فكر ابن خلدون في العمران.', 'كتب ابن خلدون المقدمة سنة ١٣٧٧م.[^muqaddimah]', 'ar', 'published', 1796115600000);
 --> statement-breakpoint
@@ -48,3 +54,6 @@ INSERT INTO relations (from_post_id, to_post_id, type_id, note) VALUES
   (1, 3, (SELECT id FROM relation_types WHERE key = 'related-civilization'), NULL),
   (1, 4, (SELECT id FROM relation_types WHERE key = 'related-event'), 'CANARY-DRAFT connection note'),
   (4, 2, (SELECT id FROM relation_types WHERE key = 'predecessor'), 'CANARY-DRAFT connection note');
+--> statement-breakpoint
+-- Stable timestamps, so builds (and screenshot baselines) don't change with the day the seed was loaded.
+UPDATE posts SET created_at = coalesce(published_at, 1793000000000), updated_at = coalesce(published_at, 1793000000000);

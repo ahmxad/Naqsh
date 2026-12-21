@@ -1,0 +1,28 @@
+---
+import { copy } from '../../config/site.config';
+import type { Source } from '../../db/types';
+
+interface Props {
+  source: Pick<Source, 'title' | 'authors' | 'publisher' | 'published' | 'url' | 'archiveUrl' | 'accessedAt'>;
+  /** Page, folio, chapter… when citing a specific place. */
+  locator?: string | null;
+}
+
+const { source, locator } = Astro.props;
+const details = [source.publisher, source.published].filter(Boolean).join(', ');
+---
+<span class="citation" dir="auto">
+  {source.authors && <>{source.authors}. </>}<cite>{source.title}</cite>{details && <>. {details}</>}{locator && <>, {locator}</>}.
+  {source.url && <>{' '}<a href={source.url} rel="noopener noreferrer">{new URL(source.url).hostname}</a></>}
+  {source.archiveUrl && <> (<a href={source.archiveUrl} rel="noopener noreferrer">{copy.archived}</a>)</>}
+  {source.url && source.accessedAt && <>{' '}<span class="accessed">({copy.accessed} <time datetime={source.accessedAt}>{source.accessedAt}</time>)</span></>}
+</span>
+
+<style>
+  .citation a {
+    overflow-wrap: anywhere;
+  }
+  .accessed {
+    color: var(--color-text-muted);
+  }
+</style>

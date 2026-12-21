@@ -1,0 +1,109 @@
+---
+import { copy } from '../../config/site.config';
+import { routes } from '../../config/routes';
+import { textDirection } from '../../domain/language';
+import type { ConnectionGroup } from '../../domain/connections';
+
+interface Props {
+  groups: ConnectionGroup<{ slug: string; title: string; excerpt: string | null; lang: string }>[];
+}
+
+const { groups } = Astro.props;
+---
+{groups.length > 0 && (
+  <aside class="connections" aria-labelledby="connections-heading">
+    <h2 id="connections-heading">{copy.connections}</h2>
+    {groups.map((group) => (
+      <section>
+        <h3>{group.label}</h3>
+        <ul>
+          {group.connections.map((c) => {
+            const previewId = `preview-${c.relationId}-${c.post.slug}`;
+            const dir = textDirection(c.post.lang);
+            return (
+              <li class="connection" data-connection>
+                <a href={routes.article(c.post.slug)} lang={c.post.lang} dir={dir} aria-describedby={c.post.excerpt ? previewId : undefined}>{c.post.title}</a>
+                {c.note && <p class="note">{c.note}</p>}
+                {c.post.excerpt && <p class="preview" id={previewId} role="tooltip" lang={c.post.lang} dir={dir}>{c.post.excerpt}</p>}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    ))}
+  </aside>
+)}
+
+<script>
+  // WCAG 1.4.13: a hover/focus preview can be dismissed with Escape without moving focus or the pointer.
+  // It comes back on the next hover or focus. Without JavaScript the previews still show; only Escape is lost.
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    for (const item of document.querySelectorAll<HTMLElement>('[data-connection]:hover, [data-connection]:focus-within')) {
+      item.dataset.dismissed = '';
+    }
+  });
+  for (const item of document.querySelectorAll<HTMLElement>('[data-connection]')) {
+    const reset = () => delete item.dataset.dismissed;
+    item.addEventListener('mouseleave', reset);
+    item.addEventListener('focusout', reset);
+  }
+</script>
+
+<style>
+  .connections {
+    padding: var(--space-5);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+  h2 {
+    font-size: var(--text-xl);
+  }
+  h3 {
+    margin-block: var(--space-4) var(--space-2);
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .connection {
+    position: relative;
+    margin-block: var(--space-2);
+  }
+  .note {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+  }
+  .preview {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline: 0;
+    z-index: var(--z-popover);
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-md);
+    font-size: var(--text-sm);
+    line-height: var(--leading-snug);
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity var(--duration-fast) var(--easing-standard),
+      visibility var(--duration-fast) var(--easing-standard);
+  }
+  .connection:is(:hover, :focus-within):not([data-dismissed]) .preview {
+    opacity: 1;
+    visibility: visible;
+  }
+</style>

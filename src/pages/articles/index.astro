@@ -1,0 +1,32 @@
+---
+import { env } from 'cloudflare:workers';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ArticleCard from '../../components/public/ArticleCard.astro';
+import { copy } from '../../config/site.config';
+import { createDb } from '../../db/client';
+import { listPublishedPosts } from '../../db/queries/public';
+
+// shortcut: one page with every article; paginate when the list outgrows a comfortable scroll (~100 posts).
+const posts = await listPublishedPosts(createDb(env.DB));
+---
+<BaseLayout title={copy.allArticles}>
+  <h1>{copy.allArticles}</h1>
+  {posts.length === 0 ? (
+    <p>{copy.noArticles}</p>
+  ) : (
+    <ul class="cards">
+      {posts.map((post) => <li><ArticleCard post={post} /></li>)}
+    </ul>
+  )}
+</BaseLayout>
+
+<style>
+  .cards {
+    display: grid;
+    gap: var(--space-5);
+    max-width: var(--measure);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+</style>

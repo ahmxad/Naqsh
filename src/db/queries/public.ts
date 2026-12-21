@@ -15,6 +15,7 @@ const postSummary = {
   title: posts.title,
   subtitle: posts.subtitle,
   excerpt: posts.excerpt,
+  lang: posts.lang,
   publishedAt: posts.publishedAt,
   updatedAt: posts.updatedAt,
 };
@@ -28,7 +29,13 @@ const categoryFields = {
   sortOrder: categories.sortOrder,
 };
 
-export function listPublishedPosts(db: Db, { limit = 20, offset = 0 } = {}) {
+interface Page {
+  /** Omit for every row (SQLite treats a negative LIMIT as none). */
+  limit?: number;
+  offset?: number;
+}
+
+export function listPublishedPosts(db: Db, { limit = -1, offset = 0 }: Page = {}) {
   return db.select(postSummary).from(posts).where(isPublished).orderBy(desc(posts.publishedAt), desc(posts.id)).limit(limit).offset(offset);
 }
 
@@ -59,7 +66,7 @@ export function listCategories(db: Db) {
 }
 
 /** Published posts in a category and all of its descendants, newest first. */
-export function listPublishedPostsInCategory(db: Db, categoryId: number, { limit = 20, offset = 0 } = {}) {
+export function listPublishedPostsInCategory(db: Db, categoryId: number, { limit = -1, offset = 0 }: Page = {}) {
   // UNION (not UNION ALL) also stops recursion if a cycle ever slipped in.
   const subtree = sql`with recursive subtree(id) as (
       select ${categoryId}

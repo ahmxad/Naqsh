@@ -1,22 +1,49 @@
 ---
+import { env } from 'cloudflare:workers';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { site } from '../config/site.config';
+import ArticleCard from '../components/public/ArticleCard.astro';
+import { copy, site } from '../config/site.config';
+import { routes } from '../config/routes';
+import { createDb } from '../db/client';
+import { listPublishedPosts } from '../db/queries/public';
+
+const LATEST = 6;
+const latest = await listPublishedPosts(createDb(env.DB), { limit: LATEST });
 ---
 <BaseLayout>
   <section class="intro" aria-labelledby="intro-title">
     <h1 id="intro-title">{site.name}</h1>
     <p class="lede">{site.description}</p>
-    <p>The archive is being built. Articles, sources and their connections will appear here.</p>
+  </section>
+
+  <section aria-labelledby="latest-title">
+    <h2 id="latest-title">{copy.latestArticles}</h2>
+    {latest.length === 0 ? (
+      <p>{copy.noArticles}</p>
+    ) : (
+      <ul class="cards">
+        {latest.map((post) => <li><ArticleCard post={post} level="h3" /></li>)}
+      </ul>
+    )}
+    <p><a href={routes.articles()}>{copy.allArticles}</a></p>
   </section>
 </BaseLayout>
 
 <style>
   .intro {
     max-width: var(--measure);
+    margin-block-end: var(--space-7);
   }
   .lede {
     font-size: var(--text-lg);
     line-height: var(--leading-snug);
     color: var(--color-text-muted);
+  }
+  .cards {
+    display: grid;
+    gap: var(--space-5);
+    margin: 0 0 var(--space-5);
+    padding: 0;
+    list-style: none;
   }
 </style>

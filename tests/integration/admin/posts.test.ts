@@ -25,7 +25,8 @@ describe('listPosts (admin)', () => {
   it('filters by a category including its subcategories', async () => {
     // Category 2 (Islamic World) holds post 3 directly and posts 1, 2, 4 through descendants.
     expect((await titles(db, { categoryId: 2 })).sort()).toHaveLength(4);
-    expect(await titles(db, { categoryId: 8 })).toEqual([]);
+    expect(await titles(db, { categoryId: 8 })).toEqual(['samarkand-on-the-silk-roads']);
+    expect(await titles(db, { categoryId: 6 })).toEqual([]);
   });
 
   it('searches titles case-insensitively, treating % and _ literally', async () => {

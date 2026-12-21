@@ -2,9 +2,10 @@
  * Admin-only queries (connections). Never import from public pages; callers must have checked the
  * admin session server-side (Phase 7). Input shapes are validated with Zod at the HTTP boundary (src/server/).
  */
-import { eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
+import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../../client';
-import { relations, relationTypes } from '../../schema';
+import { posts, relations, relationTypes } from '../../schema';
 import type { NewRelationType } from '../../types';
 import { DomainError } from '../../../domain/errors';
 import { normalizePair } from '../../../domain/connections';
@@ -59,4 +60,30 @@ export async function changeRelationType(db: Db, id: number, typeId: number) {
 
 export async function disconnectPosts(db: Db, id: number) {
   await db.delete(relations).where(eq(relations.id, id));
+}
+
+/** Every connection kind, for pickers. */
+export function listRelationTypes(db: Db) {
+  return db.select().from(relationTypes).orderBy(asc(relationTypes.label));
+}
+
+/**
+ * A post's connections in both directions, to posts of any status, each labelled from this post's side
+ * (outgoing: label, incoming: inverse label). `direction` tells the editor which way the row is stored.
+ */
+export async function listConnections(db: Db, postId: number) {
+  const other = { id: posts.id, slug: posts.slug, title: posts.title, excerpt: posts.excerpt, lang: posts.lang, status: posts.status };
+  const side = (hereId: AnySQLiteColumn, otherId: AnySQLiteColumn, label: 'label' | 'inverseLabel') =>
+    db
+      .select({ relationId: relations.id, typeId: relations.typeId, label: relationTypes[label], note: relations.note, post: other })
+      .from(relations)
+      .innerJoin(relationTypes, eq(relations.typeId, relationTypes.id))
+      .innerJoin(posts, eq(posts.id, otherId))
+      .where(eq(hereId, postId));
+  // Not db.batch for joined reads (CLAUDE.md → Database rules).
+  const [outgoing, incoming] = await Promise.all([
+    side(relations.fromPostId, relations.toPostId, 'label'),
+    side(relations.toPostId, relations.fromPostId, 'inverseLabel'),
+  ]);
+  return [...outgoing.map((c) => ({ ...c, direction: 'outgoing' as const })), ...incoming.map((c) => ({ ...c, direction: 'incoming' as const }))];
 }

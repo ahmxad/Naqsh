@@ -1,0 +1,46 @@
+---
+// The post exactly as the public page would render it (drafts included), using the saved values.
+import { env } from 'cloudflare:workers';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import ArticleView from '../../../../components/public/ArticleView.astro';
+import { adminRoutes, routes } from '../../../../config/routes';
+import { createDb } from '../../../../db/client';
+import { listCategories } from '../../../../db/queries/public';
+import { getPost } from '../../../../db/queries/admin/posts';
+import { listConnections } from '../../../../db/queries/admin/connections';
+import { breadcrumb } from '../../../../domain/category-tree';
+import { id } from '../../../../server/forms';
+
+export const prerender = false;
+
+const postId = id.safeParse(Astro.params.id);
+const db = createDb(env.DB);
+const found = postId.success ? await getPost(db, postId.data) : null;
+if (!found) return new Response('Post not found', { status: 404 });
+const { post } = found;
+const [allCategories, connections] = await Promise.all([listCategories(db), listConnections(db, post.id)]);
+const filedUnder = found.categoryIds.map((cid) => {
+  const trail = breadcrumb(allCategories, cid);
+  return { name: trail.at(-1)!.name, href: routes.category(trail.map((t) => t.slug)) };
+});
+// Readers only see connections to published posts, so the preview shows the same.
+const visible = connections.filter((c) => c.post.status === 'published');
+---
+<BaseLayout title={`Preview: ${post.title}`} noindex contentLang={post.lang} accent={post.accent} theme={post.theme}>
+  <p class="preview-note" role="note">
+    Preview of the saved {post.status === 'published' ? 'published post' : 'draft'}. Unsaved edits aren't shown.{' '}
+    <a href={adminRoutes.post(post.id)}>Back to the editor</a>
+  </p>
+  <ArticleView post={post} notes={found.notes} filedUnder={filedUnder} connections={visible} cover={found.cover} />
+</BaseLayout>
+
+<style>
+  .preview-note {
+    padding: var(--space-3) var(--space-4);
+    margin-block-end: var(--space-6);
+    border-inline-start: var(--border-width-accent) solid var(--color-interpretation);
+    background: var(--color-surface);
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+  }
+</style>

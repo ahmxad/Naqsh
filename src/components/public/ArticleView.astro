@@ -1,0 +1,98 @@
+---
+// The article as readers see it: shared by the public page and the admin preview, so a preview can't drift.
+import ArticleBody from './ArticleBody.astro';
+import ArticleCover from './ArticleCover.astro';
+import ArticleNotes from './ArticleNotes.astro';
+import ConnectionsPanel from './ConnectionsPanel.astro';
+import PostDates from './PostDates.astro';
+import { copy } from '../../config/site.config';
+import type { Media, Note, Post, Source } from '../../db/types';
+import { numberNotes } from '../../domain/citations';
+import { groupConnections, type Connection } from '../../domain/connections';
+import { textDirection } from '../../domain/language';
+import { renderBody } from '../../domain/markdown';
+
+interface Props {
+  post: Post;
+  notes: { note: Note; source: Source | null }[];
+  /** Categories the post is filed under, each linking to its page. */
+  filedUnder: { name: string; href: string }[];
+  connections: Connection<{ slug: string; title: string; excerpt: string | null; lang: string }>[];
+  cover: Media | null;
+}
+
+const { post, notes, filedUnder, connections, cover } = Astro.props;
+const dir = textDirection(post.lang);
+const { numbered } = numberNotes(post.body, notes.map((n) => ({ ...n.note, source: n.source })));
+const notesHeadingId = 'notes-heading';
+const body = renderBody(post.body, {
+  noteNumbers: new Map(numbered.map((n) => [n.key, n.number])),
+  notesHeadingId,
+  claimLabels: copy.claimLabels,
+  videoLabel: copy.videoLabel,
+});
+---
+<div class="layout" data-layout={post.layout}>
+  {cover && post.coverStyle === 'banner' && <ArticleCover media={cover} coverStyle="banner" />}
+  <article class="article" aria-labelledby="article-title">
+    <header lang={post.lang} dir={dir}>
+      {filedUnder.length > 0 && (
+        <nav class="filed" aria-label={copy.filedUnder} lang="en" dir="ltr">
+          {filedUnder.map((c, i) => <>{i > 0 && ' · '}<a href={c.href}>{c.name}</a></>)}
+        </nav>
+      )}
+      <h1 id="article-title">{post.title}</h1>
+      {post.subtitle && <p class="subtitle">{post.subtitle}</p>}
+      {post.publishedAt && <PostDates published={post.publishedAt} updated={post.updatedAt} lang={post.lang} />}
+    </header>
+    {cover && post.coverStyle === 'inset' && <ArticleCover media={cover} coverStyle="inset" />}
+    <ArticleBody html={body.html} lang={post.lang} dir={dir} />
+    <ArticleNotes notes={numbered} refIds={body.refIds} notesHeadingId={notesHeadingId} lang={post.lang} dir={dir} />
+  </article>
+  <ConnectionsPanel groups={groupConnections(connections)} />
+</div>
+
+<style>
+  .layout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-7);
+  }
+  .layout > :global(.cover) {
+    flex: 1 1 100%;
+    margin: 0;
+  }
+  .article {
+    flex: 999 1 var(--content-min);
+    min-width: 0;
+  }
+  .layout > :global(aside) {
+    flex: 1 1 var(--sidebar-width);
+    position: sticky;
+    inset-block-start: var(--space-5);
+  }
+  /* Centered: one column at reading width, connections below the article. */
+  [data-layout='centered'] {
+    flex-direction: column;
+    align-items: stretch;
+    max-width: var(--measure);
+    margin-inline: auto;
+  }
+  [data-layout='centered'] > :global(aside) {
+    position: static;
+  }
+  header {
+    max-width: var(--measure);
+    margin-block-end: var(--space-6);
+  }
+  .filed {
+    margin-block-end: var(--space-3);
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+  }
+  .subtitle {
+    font-size: var(--text-lg);
+    color: var(--color-text-muted);
+  }
+</style>

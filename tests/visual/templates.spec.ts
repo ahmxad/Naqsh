@@ -7,6 +7,7 @@ const shots: [name: string, path: string, width: number, colorScheme: 'light' | 
   ['home-mobile-dark', routes.home(), 390, 'dark'],
   ['article', routes.article('mongol-siege-of-baghdad-1258'), 1280, 'light'],
   ['article-dark', routes.article('house-of-wisdom-in-abbasid-baghdad'), 1280, 'dark'],
+  ['article-presentation', routes.article('samarkand-on-the-silk-roads'), 1280, 'light'],
   ['article-rtl-mobile', routes.article('ابن-خلدون-والمقدمة'), 390, 'light'],
   ['categories', routes.categories(), 1280, 'light'],
   ['category-mobile', routes.category(['history', 'islamic-world']), 390, 'light'],

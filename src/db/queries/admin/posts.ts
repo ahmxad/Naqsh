@@ -4,7 +4,7 @@
  */
 import { and, asc, desc, eq, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../../client';
-import { notes, POST_STATUSES, postCategories, posts, sources } from '../../schema';
+import { media, notes, POST_STATUSES, postCategories, posts, sources } from '../../schema';
 import type { NewPost } from '../../types';
 import { DomainError } from '../../../domain/errors';
 import { assertSlug, onConstraint, type ConstraintRule } from './shared';
@@ -39,16 +39,17 @@ export async function createPost(db: Db, input: Pick<NewPost, 'slug' | 'title' |
   return post;
 }
 
-/** Any post (drafts included) with its category ids and notes (with cited sources), or null. */
+/** Any post (drafts included) with its category ids, notes (with cited sources) and cover image, or null. */
 export async function getPost(db: Db, id: number) {
   const [post] = await db.select().from(posts).where(eq(posts.id, id));
   if (!post) return null;
   // Not db.batch for joined reads (CLAUDE.md → Database rules).
-  const [cats, postNotes] = await Promise.all([
+  const [cats, postNotes, cover] = await Promise.all([
     db.select({ categoryId: postCategories.categoryId }).from(postCategories).where(eq(postCategories.postId, id)),
     db.select({ note: notes, source: sources }).from(notes).leftJoin(sources, eq(notes.sourceId, sources.id)).where(eq(notes.postId, id)).orderBy(asc(notes.id)),
+    post.coverMediaId === null ? [] : db.select().from(media).where(eq(media.id, post.coverMediaId)),
   ]);
-  return { post, categoryIds: cats.map((c) => c.categoryId), notes: postNotes };
+  return { post, categoryIds: cats.map((c) => c.categoryId), notes: postNotes, cover: cover[0] ?? null };
 }
 
 export type PostFields = Pick<

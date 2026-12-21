@@ -88,6 +88,31 @@ describe('built pages', () => {
   });
 });
 
+describe('per-post presentation (seed post 5 sets every override)', () => {
+  const page = pages.find((p) => p.path === routes.article('samarkand-on-the-silk-roads'))!;
+
+  it('applies the accent, forced scheme and layout', () => {
+    expect(page.html).toMatch(/<html lang="en" dir="ltr" data-accent="madder" data-theme="dark"/);
+    expect(page.html).toContain('<meta name="color-scheme" content="dark">');
+    expect(page.html).toMatch(/data-layout="centered"/);
+  });
+
+  it('leaves the defaults off other articles', () => {
+    const plain = pages.find((p) => p.path === routes.article('house-of-wisdom-in-abbasid-baghdad'))!;
+    expect(plain.html).not.toMatch(/<html[^>]*data-(accent|theme)=/);
+    expect(plain.html).toContain('<meta name="color-scheme" content="light dark">');
+  });
+
+  it('renders the cover as a responsive image with alt text and dimensions', () => {
+    const img = /<img [^>]*>/.exec(/<figure class="cover"[\s\S]*?<\/figure>/.exec(page.html)![0])![0];
+    expect(img).toMatch(/alt="[^"]{10,}"/);
+    expect(img).toMatch(/width="\d+" height="\d+"/);
+    const candidates = [...page.html.matchAll(/srcset="([^"]+)"/g)].flatMap((m) => m[1].split(',').map((c) => c.trim().split(' ')[0]));
+    expect(candidates.length).toBeGreaterThanOrEqual(6);
+    for (const src of candidates) expect(fileFor(src), src).toBeDefined();
+  });
+});
+
 describe('feeds', () => {
   const sitemap = readFileSync(join(assets, 'sitemap.xml'), 'utf8');
   const rss = readFileSync(join(assets, 'rss.xml'), 'utf8');

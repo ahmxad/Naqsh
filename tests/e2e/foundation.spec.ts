@@ -10,6 +10,8 @@ const pages = [
   routes.article('mongol-siege-of-baghdad-1258'),
   routes.article('house-of-wisdom-in-abbasid-baghdad'),
   routes.article('ابن-خلدون-والمقدمة'),
+  // Every presentation override: accent, forced dark scheme, centered layout, banner cover.
+  routes.article('samarkand-on-the-silk-roads'),
   routes.categories(),
   routes.category(['history', 'islamic-world']),
   '/this-page-does-not-exist',

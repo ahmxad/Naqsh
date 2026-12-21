@@ -6,6 +6,7 @@ import SiteHeader from '../components/shared/SiteHeader.astro';
 import SiteFooter from '../components/shared/SiteFooter.astro';
 import '../styles/tokens.css';
 import '../styles/global.css';
+import type { POST_ACCENTS, POST_THEMES } from '../db/schema';
 
 interface Props {
   /** Page title; omitted on the home page. */
@@ -19,14 +20,17 @@ interface Props {
   contentLang?: string;
   /** Keep the page out of search results (404). */
   noindex?: boolean;
+  /** Per-post presentation: overrides the accent tokens and/or forces a color scheme (tokens.css). */
+  accent?: (typeof POST_ACCENTS)[number];
+  theme?: (typeof POST_THEMES)[number];
 }
 
-const { title, description = site.description, type = 'website', publishedTime, modifiedTime, contentLang = site.lang, noindex = false } = Astro.props;
+const { title, description = site.description, type = 'website', publishedTime, modifiedTime, contentLang = site.lang, noindex = false, accent = 'lapis', theme = 'auto' } = Astro.props;
 const fullTitle = title ? `${title} — ${site.name}` : `${site.name} — ${site.tagline}`;
 const canonical = absoluteUrl(Astro.url.pathname, site.url);
 ---
 <!doctype html>
-<html lang={site.lang} dir={site.dir}>
+<html lang={site.lang} dir={site.dir} data-accent={accent === 'lapis' ? undefined : accent} data-theme={theme === 'auto' ? undefined : theme}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -43,7 +47,7 @@ const canonical = absoluteUrl(Astro.url.pathname, site.url);
     {publishedTime && <meta property="article:published_time" content={publishedTime.toISOString()} />}
     {modifiedTime && <meta property="article:modified_time" content={modifiedTime.toISOString()} />}
     <meta name="twitter:card" content="summary" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content={theme === 'auto' ? 'light dark' : theme} />
     <!-- Preload the upright text face: where the metric-matched fallback (Georgia) is missing, e.g. Linux and
          Android, the late swap rewrapped long titles (Lighthouse CLS 0.23). Italic and Arabic still load on demand. -->
     <Font cssVariable="--font-source-serif" preload={[{ style: 'normal' }]} />

@@ -49,4 +49,60 @@ const groups = [
     ))}
   </div>
   <p class="hint">Every accent colour meets WCAG AA contrast in light and dark schemes (checked in CI).</p>
+  <figure class="sample-frame">
+    <figcaption>Live sample of the accent and colour scheme (the Preview tab shows the whole saved page)</figcaption>
+    <div class="sample" data-presentation-sample data-accent={values.accent} data-theme={values.theme}>
+      <p class="sample-title">Sample heading</p>
+      <p>Body text with <span class="sample-link">a link</span> and a <span class="sample-button">button</span>.</p>
+    </div>
+  </figure>
 </fieldset>
+
+<script>
+  // Mirror the selects onto the sample: tokens.css restyles any element with data-accent / data-theme.
+  const sample = document.querySelector<HTMLElement>('[data-presentation-sample]');
+  for (const name of ['accent', 'theme'] as const) {
+    document.getElementById(name)?.addEventListener('change', (event) => {
+      if (sample) sample.dataset[name] = (event.target as HTMLSelectElement).value;
+    });
+  }
+</script>
+
+<style>
+  .sample-frame {
+    margin: 0;
+  }
+  figcaption {
+    color: var(--color-text-muted);
+    margin-block-end: var(--space-2);
+  }
+  .sample {
+    padding: var(--space-4);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-body);
+    font-size: var(--text-base);
+  }
+  .sample-title {
+    font-family: var(--font-heading);
+    font-size: var(--text-lg);
+    font-weight: var(--weight-semibold);
+  }
+  .sample-link {
+    color: var(--color-accent);
+    text-decoration: underline;
+    text-decoration-thickness: var(--underline-thickness);
+    text-underline-offset: var(--underline-offset);
+  }
+  .sample-button {
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+  .sample p:last-child {
+    margin: 0;
+  }
+</style>

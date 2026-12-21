@@ -15,7 +15,12 @@ INSERT INTO sources (id, kind, title, authors, publisher, published, year, url, 
   (2, 'secondary', 'Greek Thought, Arabic Culture: The Graeco-Arabic Translation Movement in Baghdad and Early ʿAbbāsid Society', 'Gutas, Dimitri', 'Routledge', '1998', 1998, NULL, NULL),
   (3, 'primary', 'Jāmiʿ al-tawārīkh', 'Rashīd al-Dīn', NULL, 'early 14th century CE', 1307, NULL, NULL),
   (4, 'secondary', 'The Court of the Caliphs', 'Kennedy, Hugh', 'Weidenfeld & Nicolson', '2004', 2004, 'https://archive.org/details/courtofcaliphsri0000kenn', '2026-12-01'),
-  (5, 'primary', 'al-Muqaddimah', 'Ibn Khaldūn', NULL, '1377 CE', 1377, NULL, NULL);
+  (5, 'primary', 'al-Muqaddimah', 'Ibn Khaldūn', NULL, '1377 CE', 1377, NULL, NULL),
+  (6, 'secondary', 'Paper Before Print: The History and Impact of Paper in the Islamic World', 'Bloom, Jonathan M.', 'Yale University Press', '2001', 2001, NULL, NULL);
+--> statement-breakpoint
+-- The image file is committed in the repo (ADR-003); it is a generated placeholder, not historical material.
+INSERT INTO media (id, path, alt) VALUES
+  (1, 'src/assets/media/seed/star-lattice.jpg', 'A lattice of interlaced eight-pointed stars in gold and cream on deep blue (placeholder cover)');
 --> statement-breakpoint
 INSERT INTO posts (id, slug, title, subtitle, excerpt, body, status, published_at) VALUES (1, 'house-of-wisdom-in-abbasid-baghdad', 'The House of Wisdom in Abbasid Baghdad', 'Libraries, patrons and translators', 'How caliphal patronage drew scholars and manuscripts to Baghdad.', 'Under the early Abbasids, Baghdad became a centre for translating Greek, Syriac and Persian works into Arabic.[^fihrist]
 
@@ -37,8 +42,14 @@ INSERT INTO posts (id, slug, title, subtitle, excerpt, body, lang, status, publi
 --> statement-breakpoint
 INSERT INTO posts (id, slug, title, subtitle, excerpt, body, status, published_at) VALUES (4, 'canary-draft-do-not-publish', 'CANARY-DRAFT: must never appear publicly', NULL, 'CANARY-DRAFT excerpt', 'CANARY-DRAFT body.[^canary]', 'draft', NULL);
 --> statement-breakpoint
+-- Post 5 exercises every per-post presentation override and a banner cover.
+INSERT INTO posts (id, slug, title, subtitle, excerpt, body, status, published_at, cover_media_id, cover_style, layout, accent, theme) VALUES (5, 'samarkand-on-the-silk-roads', 'Samarkand on the Silk Roads', NULL, 'How a Sogdian trading city became known for paper.', 'Samarkand sat where caravan routes from China, India and Iran met.
+
+> [!interpretation]
+> The story that Chinese prisoners taken at Talas in 751 brought paper-making to Samarkand is probably a later legend; the craft more likely spread with ordinary trade.[^bloom]', 'published', 1792000000000, 1, 'banner', 'centered', 'madder', 'dark');
+--> statement-breakpoint
 INSERT INTO post_categories (post_id, category_id) VALUES
-  (1, 5), (1, 4), (2, 3), (3, 2), (4, 5);
+  (1, 5), (1, 4), (2, 3), (3, 2), (4, 5), (5, 8);
 --> statement-breakpoint
 INSERT INTO notes (id, post_id, key, source_id, locator, quote, text) VALUES
   (1, 1, 'fihrist', 1, 'ch. 7', NULL, NULL),
@@ -46,7 +57,8 @@ INSERT INTO notes (id, post_id, key, source_id, locator, quote, text) VALUES
   (3, 2, 'rashid', 3, NULL, NULL, NULL),
   (4, 2, 'kennedy', 4, NULL, NULL, NULL),
   (5, 3, 'muqaddimah', 5, NULL, NULL, NULL),
-  (6, 4, 'canary', NULL, NULL, NULL, 'CANARY-DRAFT note');
+  (6, 4, 'canary', NULL, NULL, NULL, 'CANARY-DRAFT note'),
+  (7, 5, 'bloom', 6, 'ch. 2', NULL, NULL);
 --> statement-breakpoint
 -- Connections. Symmetric pairs are stored with from < to. The canary draft (post 4) is linked both ways and must never show up publicly.
 INSERT INTO relations (from_post_id, to_post_id, type_id, note) VALUES

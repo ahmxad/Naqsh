@@ -1,0 +1,37 @@
+---
+import { Picture } from 'astro:assets';
+import { loadMediaImage } from '../../server/media-files';
+import type { COVER_STYLES } from '../../db/schema';
+
+interface Props {
+  media: { path: string; alt: string };
+  coverStyle: (typeof COVER_STYLES)[number];
+}
+
+const { media, coverStyle } = Astro.props;
+const image = await loadMediaImage(media.path);
+// Banner spans the content width; inset sits in the text column.
+// sizes can't read CSS variables: these mirror --page-max and --measure in tokens.css.
+const sizes = coverStyle === 'banner' ? '(min-width: 72rem) 72rem, 100vw' : '(min-width: 45rem) 68ch, 100vw';
+---
+{image && (
+  <figure class="cover" data-cover-style={coverStyle}>
+    <!-- Above the fold, usually the largest element: load it first. -->
+    <Picture src={image} alt={media.alt} widths={[480, 800, 1200, 1600].filter((w) => w <= image.width)} sizes={sizes} formats={['avif', 'webp']} loading="eager" fetchpriority="high" />
+  </figure>
+)}
+
+<style>
+  .cover {
+    margin: 0 0 var(--space-6);
+  }
+  .cover :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius-md);
+  }
+  [data-cover-style='inset'] {
+    max-width: var(--measure);
+  }
+</style>

@@ -6,7 +6,7 @@ import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { alias, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../client';
 import { categorySubtree } from './category-subtree';
-import { categories, notes, postCategories, posts, relations, relationTypes, sources } from '../schema';
+import { categories, media, notes, postCategories, posts, relations, relationTypes, sources } from '../schema';
 
 const isPublished = eq(posts.status, 'published');
 
@@ -40,12 +40,12 @@ export function listPublishedPosts(db: Db, { limit = -1, offset = 0 }: Page = {}
   return db.select(postSummary).from(posts).where(isPublished).orderBy(desc(posts.publishedAt), desc(posts.id)).limit(limit).offset(offset);
 }
 
-/** A published post with its notes (and cited sources) and categories, or null. */
+/** A published post with its notes (and cited sources), categories and cover image, or null. */
 export async function getPublishedPost(db: Db, slug: string) {
   const [post] = await db.select().from(posts).where(and(isPublished, eq(posts.slug, slug))).limit(1);
   if (!post) return null;
   // Not db.batch: drizzle-orm 0.45.4's D1 batch mis-maps joined columns that share names (e.g. id, created_at).
-  const [postNotes, postCats] = await Promise.all([
+  const [postNotes, postCats, cover] = await Promise.all([
     db
       .select({ note: notes, source: sources })
       .from(notes)
@@ -57,8 +57,9 @@ export async function getPublishedPost(db: Db, slug: string) {
       .from(postCategories)
       .innerJoin(categories, eq(postCategories.categoryId, categories.id))
       .where(eq(postCategories.postId, post.id)),
+    post.coverMediaId === null ? [] : db.select().from(media).where(eq(media.id, post.coverMediaId)),
   ]);
-  return { post, notes: postNotes, categories: postCats };
+  return { post, notes: postNotes, categories: postCats, cover: cover[0] ?? null };
 }
 
 /** The whole taxonomy as flat rows; build trees and breadcrumbs with src/domain/category-tree. */

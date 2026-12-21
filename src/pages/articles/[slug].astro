@@ -2,19 +2,11 @@
 import { env } from 'cloudflare:workers';
 import type { GetStaticPaths } from 'astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import ArticleBody from '../../components/public/ArticleBody.astro';
-import ArticleNotes from '../../components/public/ArticleNotes.astro';
-import ConnectionsPanel from '../../components/public/ConnectionsPanel.astro';
-import PostDates from '../../components/public/PostDates.astro';
-import { copy } from '../../config/site.config';
+import ArticleView from '../../components/public/ArticleView.astro';
 import { routes } from '../../config/routes';
 import { createDb } from '../../db/client';
 import { getPublishedPost, listCategories, listPublishedConnections, listPublishedPosts } from '../../db/queries/public';
 import { breadcrumb } from '../../domain/category-tree';
-import { numberNotes } from '../../domain/citations';
-import { groupConnections } from '../../domain/connections';
-import { textDirection } from '../../domain/language';
-import { renderBody } from '../../domain/markdown';
 
 export const getStaticPaths = (async () => {
   const posts = await listPublishedPosts(createDb(env.DB));
@@ -27,16 +19,6 @@ const found = await getPublishedPost(db, Astro.params.slug);
 if (!found) throw new Error(`Published post "${Astro.params.slug}" vanished during the build`);
 const { post } = found;
 const [allCategories, connections] = await Promise.all([listCategories(db), listPublishedConnections(db, post.id)]);
-
-const dir = textDirection(post.lang);
-const { numbered } = numberNotes(post.body, found.notes.map((n) => ({ ...n.note, source: n.source })));
-const notesHeadingId = 'notes-heading';
-const body = renderBody(post.body, {
-  noteNumbers: new Map(numbered.map((n) => [n.key, n.number])),
-  notesHeadingId,
-  claimLabels: copy.claimLabels,
-  videoLabel: copy.videoLabel,
-});
 // Each category's own name; its page shows the full breadcrumb.
 const filedUnder = found.categories.map((c) => ({ name: c.name, href: routes.category(breadcrumb(allCategories, c.id).map((t) => t.slug)) }));
 ---
@@ -47,53 +29,8 @@ const filedUnder = found.categories.map((c) => ({ name: c.name, href: routes.cat
   publishedTime={post.publishedAt ?? undefined}
   modifiedTime={post.updatedAt}
   contentLang={post.lang}
+  accent={post.accent}
+  theme={post.theme}
 >
-  <div class="layout">
-    <article class="article" aria-labelledby="article-title">
-      <header lang={post.lang} dir={dir}>
-        {filedUnder.length > 0 && (
-          <nav class="filed" aria-label={copy.filedUnder} lang="en" dir="ltr">
-            {filedUnder.map((c, i) => <>{i > 0 && ' · '}<a href={c.href}>{c.name}</a></>)}
-          </nav>
-        )}
-        <h1 id="article-title">{post.title}</h1>
-        {post.subtitle && <p class="subtitle">{post.subtitle}</p>}
-        {post.publishedAt && <PostDates published={post.publishedAt} updated={post.updatedAt} lang={post.lang} />}
-      </header>
-      <ArticleBody html={body.html} lang={post.lang} dir={dir} />
-      <ArticleNotes notes={numbered} refIds={body.refIds} notesHeadingId={notesHeadingId} lang={post.lang} dir={dir} />
-    </article>
-    <ConnectionsPanel groups={groupConnections(connections)} />
-  </div>
+  <ArticleView post={post} notes={found.notes} filedUnder={filedUnder} connections={connections} cover={found.cover} />
 </BaseLayout>
-
-<style>
-  .layout {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: var(--space-7);
-  }
-  .article {
-    flex: 999 1 var(--content-min);
-    min-width: 0;
-  }
-  .layout > :global(aside) {
-    flex: 1 1 var(--sidebar-width);
-    position: sticky;
-    inset-block-start: var(--space-5);
-  }
-  header {
-    max-width: var(--measure);
-    margin-block-end: var(--space-6);
-  }
-  .filed {
-    margin-block-end: var(--space-3);
-    font-family: var(--font-ui);
-    font-size: var(--text-sm);
-  }
-  .subtitle {
-    font-size: var(--text-lg);
-    color: var(--color-text-muted);
-  }
-</style>

@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createMigratedDb } from '../helpers/d1';
 import type { Db } from '../../src/db/client';
-import { createCategory, createPost, deleteCategory, moveCategory, publishPost, setPostCategories } from '../../src/db/queries/admin';
+import { createPost, publishPost, setPostCategories } from '../../src/db/queries/admin/posts';
+import { createCategory, deleteCategory, moveCategory } from '../../src/db/queries/admin/taxonomy';
 import { listCategories, listPublishedPostsInCategory } from '../../src/db/queries/public';
 import { breadcrumb, buildTree } from '../../src/domain/category-tree';
 

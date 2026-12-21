@@ -2,7 +2,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createMigratedDb, type TestD1 } from '../helpers/d1';
 import type { Db } from '../../src/db/client';
-import { changeRelationType, connectPosts, createPost, createRelationType, deletePost, disconnectPosts, publishPost } from '../../src/db/queries/admin';
+import { createPost, deletePost, publishPost } from '../../src/db/queries/admin/posts';
+import { changeRelationType, connectPosts, createRelationType, disconnectPosts } from '../../src/db/queries/admin/connections';
 import { listPublishedConnections } from '../../src/db/queries/public';
 import { groupConnections } from '../../src/domain/connections';
 

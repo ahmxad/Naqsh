@@ -67,7 +67,7 @@ Open decisions (owner to confirm, see PLAN.md §"Decisions needed"): admin auth 
 │  │  ├─ types.ts          # inferred row/insert types re-exported from schema
 │  │  ├─ client.ts         # createDb(env.DB) → typed Drizzle client
 │  │  ├─ seed.sql          # development seed (never production content)
-│  │  └─ queries/          # public.ts (published-only reads) · admin.ts (mutations)
+│  │  └─ queries/          # public.ts (published-only reads) · admin/ (admin reads + mutations, one file per domain)
 │  ├─ domain/              # pure logic, no I/O (slugify, tree building, relation normalization, citation numbering)
 │  ├─ server/              # server-only code: auth, sessions, rate limit, validation schemas
 │  ├─ components/

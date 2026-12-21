@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createMigratedDb, type TestD1 } from '../helpers/d1';
 import type { Db } from '../../src/db/client';
-import { createNote, createPost, createSource, deletePost, deleteSource, publishPost, unpublishPost } from '../../src/db/queries/admin';
+import { createPost, deletePost, publishPost, unpublishPost } from '../../src/db/queries/admin/posts';
+import { createNote, createSource, deleteSource } from '../../src/db/queries/admin/citations';
 import { getPublishedPost, listPublishedPosts } from '../../src/db/queries/public';
 import { bibliography, numberNotes } from '../../src/domain/citations';
 

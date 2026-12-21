@@ -5,6 +5,7 @@
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { alias, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../client';
+import { categorySubtree } from './category-subtree';
 import { categories, notes, postCategories, posts, relations, relationTypes, sources } from '../schema';
 
 const isPublished = eq(posts.status, 'published');
@@ -67,17 +68,11 @@ export function listCategories(db: Db) {
 
 /** Published posts in a category and all of its descendants, newest first. */
 export function listPublishedPostsInCategory(db: Db, categoryId: number, { limit = -1, offset = 0 }: Page = {}) {
-  // UNION (not UNION ALL) also stops recursion if a cycle ever slipped in.
-  const subtree = sql`with recursive subtree(id) as (
-      select ${categoryId}
-      union
-      select c.id from ${categories} c join subtree s on c.parent_id = s.id
-    ) select id from subtree`;
   return db
     .selectDistinct(postSummary)
     .from(posts)
     .innerJoin(postCategories, eq(postCategories.postId, posts.id))
-    .where(and(isPublished, sql`${postCategories.categoryId} in (${subtree})`))
+    .where(and(isPublished, sql`${postCategories.categoryId} in (${categorySubtree(categoryId)})`))
     .orderBy(desc(posts.publishedAt), desc(posts.id))
     .limit(limit)
     .offset(offset);

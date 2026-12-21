@@ -15,5 +15,21 @@ export const routes = {
   styleGuide: () => '/styleguide',
 } as const;
 
+/** Admin dashboard (on-demand, guarded in src/middleware.ts). Posts are addressed by id: slugs change. */
+export const adminRoutes = {
+  posts: () => '/admin/',
+  newPost: () => '/admin/posts/new/',
+  post: (id: number) => `/admin/posts/${id}/`,
+  postNotes: (id: number) => `/admin/posts/${id}/notes/`,
+  postConnections: (id: number) => `/admin/posts/${id}/connections/`,
+  postPreview: (id: number) => `/admin/posts/${id}/preview/`,
+  sources: () => '/admin/sources/',
+  categories: () => '/admin/categories/',
+  media: () => '/admin/media/',
+} as const;
+
+/** Paths served by the Worker on demand (also listed as runWorkerFirst in cloudflare.config.ts). */
+export const isAdminPath = (path: string) => path === '/admin' || path.startsWith('/admin/');
+
 /** Absolute URL for feeds, sitemaps, canonical and Open Graph tags. */
 export const absoluteUrl = (path: string, site: string) => new URL(path, site).href;

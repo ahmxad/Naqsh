@@ -1,0 +1,88 @@
+---
+import { env } from 'cloudflare:workers';
+import { z } from 'zod';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { adminRoutes } from '../../config/routes';
+import { createDb } from '../../db/client';
+import { POST_STATUSES } from '../../db/schema';
+import { listCategories } from '../../db/queries/public';
+import { listPosts } from '../../db/queries/admin/posts';
+import { flattenTree } from '../../domain/category-tree';
+
+export const prerender = false;
+
+// Filters come from the query string; anything invalid is ignored rather than failing the page.
+const filters = z
+  .object({
+    status: z.enum(POST_STATUSES).optional().catch(undefined),
+    category: z.coerce.number().int().positive().optional().catch(undefined),
+    q: z.string().trim().max(200).optional().catch(undefined),
+  })
+  .parse(Object.fromEntries(Astro.url.searchParams));
+
+const db = createDb(env.DB);
+const [posts, categories] = await Promise.all([
+  listPosts(db, { status: filters.status, categoryId: filters.category, q: filters.q || undefined }),
+  listCategories(db),
+]);
+const dateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' });
+---
+<AdminLayout title="Posts">
+  <div class="row">
+    <h1>Posts</h1>
+    <a class="button shrink" href={adminRoutes.newPost()}>New post</a>
+  </div>
+
+  <form method="get" class="row filters" aria-label="Filter posts">
+    <div>
+      <label for="q">Title contains</label>
+      <input id="q" name="q" type="search" value={filters.q ?? ''} />
+    </div>
+    <div>
+      <label for="status">Status</label>
+      <select id="status" name="status">
+        <option value="">Any</option>
+        {POST_STATUSES.map((s) => <option value={s} selected={s === filters.status}>{s}</option>)}
+      </select>
+    </div>
+    <div>
+      <label for="category">Category <span class="hint">includes subcategories</span></label>
+      <select id="category" name="category">
+        <option value="">Any</option>
+        {flattenTree(categories).map((c) => <option value={c.id} selected={c.id === filters.category}>{'— '.repeat(c.depth)}{c.name}</option>)}
+      </select>
+    </div>
+    <button class="shrink secondary">Filter</button>
+  </form>
+
+  {posts.length === 0 ? (
+    <p class="muted">No posts match.</p>
+  ) : (
+    <table>
+      <caption class="muted">{posts.length} {posts.length === 1 ? 'post' : 'posts'}</caption>
+      <thead>
+        <tr><th scope="col">Title</th><th scope="col">Status</th><th scope="col">Published</th><th scope="col">Last edited</th></tr>
+      </thead>
+      <tbody>
+        {posts.map((p) => (
+          <tr>
+            <td><a href={adminRoutes.post(p.id)} lang={p.lang} dir="auto">{p.title}</a></td>
+            <td>{p.status}</td>
+            <td>{p.publishedAt ? dateFormat.format(p.publishedAt) : '—'}</td>
+            <td>{dateFormat.format(p.updatedAt)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )}
+</AdminLayout>
+
+<style>
+  .filters {
+    margin-block: var(--space-5);
+  }
+  caption {
+    text-align: start;
+    margin-block-end: var(--space-2);
+  }
+</style>

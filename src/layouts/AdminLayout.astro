@@ -1,0 +1,98 @@
+---
+import { Font } from 'astro:assets';
+import { site } from '../config/site.config';
+import { adminRoutes, routes } from '../config/routes';
+import { NOTICE_PARAM, type FormError } from '../server/forms';
+import '../styles/tokens.css';
+import '../styles/global.css';
+import '../styles/admin.css';
+
+interface Props {
+  title: string;
+  /** A failed form submission to report above the page content. */
+  formError?: FormError | null;
+}
+
+const { title, formError } = Astro.props;
+const notice = Astro.url.searchParams.get(NOTICE_PARAM);
+const current = Astro.url.pathname;
+const sections = [
+  { label: 'Posts', href: adminRoutes.posts() },
+  { label: 'Sources', href: adminRoutes.sources() },
+  { label: 'Categories', href: adminRoutes.categories() },
+  { label: 'Media', href: adminRoutes.media() },
+];
+// Posts owns every /admin/posts/… page; the others match their own prefix.
+const isCurrent = (href: string) => (href === adminRoutes.posts() ? current === href || current.startsWith('/admin/posts/') : current.startsWith(href));
+---
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} — {site.name} admin</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="color-scheme" content="light dark" />
+    <Font cssVariable="--font-source-serif" />
+    <Font cssVariable="--font-naskh" />
+  </head>
+  <body class="admin">
+    <a class="skip-link" href="#main">{site.skipLinkLabel}</a>
+    <header class="admin-header">
+      <a class="brand" href={adminRoutes.posts()}>{site.name} admin</a>
+      <nav aria-label="Admin">
+        <ul>
+          {sections.map((s) => <li><a href={s.href} aria-current={isCurrent(s.href) ? 'page' : undefined}>{s.label}</a></li>)}
+        </ul>
+      </nav>
+      <slot name="status" />
+      <a href={routes.home()}>View site</a>
+    </header>
+    <main id="main" tabindex="-1">
+      {notice && <p class="notice" role="status">{notice}</p>}
+      {formError && <p class="form-error" role="alert">{formError.error}</p>}
+      <slot />
+    </main>
+  </body>
+</html>
+
+<style>
+  .admin-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-5);
+    padding: var(--space-3) var(--gutter);
+    border-block-end: var(--border-width) solid var(--color-border);
+    background: var(--color-surface);
+  }
+  .brand {
+    font-weight: var(--weight-bold);
+    color: var(--color-text);
+    text-decoration: none;
+  }
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  nav {
+    flex: 1;
+  }
+  [aria-current='page'] {
+    font-weight: var(--weight-semibold);
+    text-decoration-thickness: var(--border-width-accent);
+  }
+  main {
+    width: 100%;
+    max-width: var(--page-max);
+    margin-inline: auto;
+    padding: var(--space-6) var(--gutter);
+  }
+  main:focus {
+    outline: none;
+  }
+</style>

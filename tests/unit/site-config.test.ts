@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { site } from '../../src/config/site.config';
-import { routes } from '../../src/config/routes';
+import { adminRoutes, isAdminPath, routes } from '../../src/config/routes';
 import { primaryNav } from '../../src/config/navigation';
 
 describe('site config', () => {
@@ -34,6 +34,10 @@ describe('routes', () => {
   it('has an absolute https site URL without a path', () => {
     expect(new URL(site.url).origin).toBe(site.url);
     expect(site.url).toMatch(/^https:/);
+  });
+
+  it('admin routes all live under the guarded admin path', () => {
+    for (const build of Object.values(adminRoutes)) expect(isAdminPath(build(1))).toBe(true);
   });
 
   it('navigation links only to declared routes', () => {

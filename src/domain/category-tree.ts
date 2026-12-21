@@ -54,3 +54,16 @@ export function subtreeIds(rows: readonly CategoryNode[], id: number): number[] 
 export function wouldCreateCycle(rows: readonly CategoryNode[], id: number, newParentId: number | null): boolean {
   return newParentId !== null && subtreeIds(rows, id).includes(newParentId);
 }
+
+/** Depth-first rows in display order with their depth (0 for roots), for indented lists and <select>s. */
+export function flattenTree<T extends CategoryNode>(rows: readonly T[]): (T & { depth: number })[] {
+  const out: (T & { depth: number })[] = [];
+  const walk = (nodes: CategoryTree<T>[], depth: number) => {
+    for (const { children, ...node } of nodes) {
+      out.push({ ...(node as unknown as T), depth });
+      walk(children, depth + 1);
+    }
+  };
+  walk(buildTree(rows), 0);
+  return out;
+}

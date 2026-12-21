@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { breadcrumb, buildTree, subtreeIds, wouldCreateCycle, type CategoryNode } from '../../src/domain/category-tree';
+import { breadcrumb, buildTree, flattenTree, subtreeIds, wouldCreateCycle, type CategoryNode } from '../../src/domain/category-tree';
 
 const c = (id: number, parentId: number | null, name: string, sortOrder = 0): CategoryNode => ({ id, parentId, name, sortOrder });
 
@@ -13,6 +13,20 @@ const rows = [
   c(6, 1, 'Ancient Mediterranean', 1),
   c(7, null, 'Geography'),
 ];
+
+describe('flattenTree', () => {
+  it('lists every row depth-first in display order with its depth', () => {
+    expect(flattenTree(rows).map((r) => `${r.depth}:${r.name}`)).toEqual([
+      '0:Geography',
+      '0:History',
+      '1:Ancient Mediterranean',
+      '1:Islamic World',
+      '2:Abbasid Caliphate',
+      '3:House of Wisdom',
+      '4:Translators',
+    ]);
+  });
+});
 
 describe('buildTree', () => {
   it('nests to any depth and sorts by sortOrder then name', () => {

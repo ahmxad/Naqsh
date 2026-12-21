@@ -2,12 +2,34 @@
  * Admin-only queries (posts). Never import from public pages; callers must have checked the
  * admin session server-side (Phase 7). Input shapes are validated with Zod at the HTTP boundary (src/server/).
  */
-import { eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../../client';
-import { postCategories, posts } from '../../schema';
+import { POST_STATUSES, postCategories, posts } from '../../schema';
 import type { NewPost } from '../../types';
 import { DomainError } from '../../../domain/errors';
 import { assertSlug } from './shared';
+import { categorySubtree } from '../category-subtree';
+
+export interface PostFilters {
+  status?: (typeof POST_STATUSES)[number];
+  /** Posts in this category or any of its subcategories. */
+  categoryId?: number;
+  /** Case-insensitive (ASCII) substring of the title. */
+  q?: string;
+}
+
+/** Every post, drafts included, most recently edited first. */
+export function listPosts(db: Db, { status, categoryId, q }: PostFilters = {}) {
+  const where: SQL[] = [];
+  if (status) where.push(eq(posts.status, status));
+  if (q) where.push(sql`instr(lower(${posts.title}), lower(${q})) > 0`);
+  if (categoryId) where.push(sql`${posts.id} in (select ${postCategories.postId} from ${postCategories} where ${postCategories.categoryId} in (${categorySubtree(categoryId)}))`);
+  return db
+    .select({ id: posts.id, slug: posts.slug, title: posts.title, lang: posts.lang, status: posts.status, publishedAt: posts.publishedAt, updatedAt: posts.updatedAt })
+    .from(posts)
+    .where(and(...where))
+    .orderBy(desc(posts.updatedAt), desc(posts.id));
+}
 
 export async function createPost(db: Db, input: Pick<NewPost, 'slug' | 'title' | 'subtitle' | 'excerpt' | 'body'>) {
   assertSlug(input.slug);

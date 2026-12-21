@@ -1,0 +1,145 @@
+/* Admin dashboard: forms and tables. Consumes tokens only (CLAUDE.md §5). Loaded by AdminLayout only. */
+
+.admin {
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+}
+
+.admin h1 { font-size: var(--text-xl); }
+.admin h2 { font-size: var(--text-lg); margin-block-start: var(--space-6); }
+.admin h3 { font-size: var(--text-base); }
+
+.admin :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+  width: 100%;
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--color-text-muted);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.admin textarea {
+  min-height: calc(var(--space-8) * 4);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+  resize: vertical;
+}
+
+.admin label,
+.admin legend {
+  display: block;
+  font-weight: var(--weight-semibold);
+  margin-block-end: var(--space-1);
+}
+
+.admin .hint {
+  display: block;
+  font-weight: var(--weight-regular);
+  color: var(--color-text-muted);
+}
+
+.admin fieldset {
+  margin: 0;
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+/* Vertical rhythm for form fields. */
+.admin .stack > * + * {
+  margin-block-start: var(--space-4);
+}
+
+/* Fields side by side that wrap on narrow screens. */
+.admin .row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3) var(--space-4);
+}
+.admin .row > * {
+  flex: 1 1 calc(var(--space-8) * 3);
+}
+.admin .row > .shrink {
+  flex: 0 0 auto;
+}
+
+.admin .check {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  font-weight: var(--weight-regular);
+}
+
+.admin button,
+.admin .button {
+  display: inline-block;
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-width) solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+  cursor: pointer;
+}
+.admin button:hover,
+.admin .button:hover {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+  color: var(--color-on-accent);
+}
+.admin button.secondary {
+  background: transparent;
+  color: var(--color-accent);
+}
+.admin button.secondary:hover {
+  background: var(--color-surface);
+  color: var(--color-accent-hover);
+}
+/* Destructive actions use the interpretation (ochre) colour and always sit behind a confirmation step. */
+.admin button.danger {
+  background: transparent;
+  border-color: var(--color-interpretation);
+  color: var(--color-interpretation);
+}
+
+.admin table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.admin th,
+.admin td {
+  padding: var(--space-2);
+  border-block-end: var(--border-width) solid var(--color-border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.admin .notice,
+.admin .form-error {
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: var(--border-width-accent) solid var(--color-fact);
+  background: var(--color-surface);
+}
+.admin .form-error {
+  border-inline-start-color: var(--color-interpretation);
+}
+
+.admin .muted {
+  color: var(--color-text-muted);
+}
+
+.admin .inline-form {
+  display: inline;
+}
+
+/* Confirmation step for destructive actions: the button only appears once the details are opened. */
+.admin details.confirm > summary {
+  cursor: pointer;
+  color: var(--color-interpretation);
+}

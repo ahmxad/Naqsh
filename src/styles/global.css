@@ -66,6 +66,25 @@ a:hover {
   background: var(--color-selection);
 }
 
+/* Shared by the public and admin layouts. */
+.skip-link,
+.skip-link:hover {
+  position: absolute;
+  inset-inline-start: var(--space-4);
+  inset-block-start: var(--space-4);
+  z-index: var(--z-skip-link);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-family: var(--font-ui);
+  transform: translateY(-200%);
+  transition: transform var(--duration-base) var(--easing-standard);
+}
+.skip-link:focus-visible {
+  transform: none;
+}
+
 img,
 svg,
 video {

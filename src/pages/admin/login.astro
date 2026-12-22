@@ -2,7 +2,6 @@
 import { env } from 'cloudflare:workers';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { adminRoutes } from '../../config/routes';
-import { site } from '../../config/site.config';
 import { createDb } from '../../db/client';
 import { action, handlePost } from '../../server/forms';
 import { logIn, loginSchema } from '../../server/login';
@@ -25,7 +24,7 @@ if (result instanceof Response) return result;
       <label for="password">Password</label>
       <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="200" />
     </div>
-    <div class="cf-turnstile" data-sitekey={site.turnstileSiteKey}></div>
+    <div class="cf-turnstile" data-sitekey={env.TURNSTILE_SITE_KEY}></div>
     <noscript><p>Signing in needs JavaScript, for the check that you are human.</p></noscript>
     <button name="intent" value="login">Sign in</button>
   </form>

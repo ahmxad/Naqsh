@@ -99,6 +99,7 @@ Rules:
 
 | To change… | Edit only… |
 |---|---|
+| Database ids, Turnstile site key, Worker bindings | `cloudflare.config.ts` |
 | Color, font, size, spacing, radius, shadow, z-index, breakpoint, motion duration/easing | `src/styles/tokens.css` |
 | Site name, tagline, footer text, default SEO, social links | `src/config/site.config.ts` |
 | Any URL or path | `src/config/routes.ts` |
@@ -128,6 +129,8 @@ Enforcement:
 - Don't use `db.batch()` for selects with joins (drizzle-orm 0.45.4 mis-maps shared column names); run reads with `Promise.all`. Batching writes is fine.
 - Read every generated migration before committing. If drizzle-kit rebuilds a table (`__new_<table>` + `DROP TABLE`), rewrite it: D1 keeps foreign keys on inside the migration, so dropping a parent table cascade-deletes child rows. Prefer `ALTER TABLE … ADD` (column-level `CHECK` is allowed) and add a test that applies the migration over existing rows (see `0003_post_lang` in `tests/integration/migrations.test.ts`).
 - D1 allows at most 100 bound parameters per query; pass large id lists via a subquery or `json_each`, not `inArray`.
+
+- Deploy only with `npm run deploy` / `npm run deploy:preview` (docs/operations.md → Deploy): plain `cf deploy` would publish local data. Apply remote migrations by hand first.
 
 ### Dependency rules
 - Every new dependency needs: a reason it can't be done in <~30 lines, licence check (MIT/Apache/BSD/ISC/OFL), and size impact on public pages (should be 0 KB for server/admin-only deps).
@@ -187,6 +190,7 @@ tests/
 ├─ integration/    # real D1 (Miniflare/workerd), never a remote database
 ├─ privacy/        # secrets/local state never tracked; later: draft isolation
 ├─ build/          # checks on .cloudflare/output after `npm run build`
+├─ smoke/          # read-only checks against the live site (after a deploy; no secrets)
 ├─ e2e/            # Playwright + axe against the production build (astro preview)
 └─ visual/         # screenshot baselines (from Phase 5)
 ```

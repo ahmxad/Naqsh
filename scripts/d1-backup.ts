@@ -17,7 +17,7 @@ const [task, file] = args.filter((arg) => arg !== '--remote');
 
 /** Run SQL through wrangler, which (unlike `cf d1`) works on local and remote databases alike. Returns its JSON output. */
 function execute(...sql: string[]): { results: Record<string, never>[] }[] {
-  const { worker } = config();
+  const { worker } = config({ isPreview: false, mode: undefined });
   const { name, id } = worker.env.DB;
   // Wrangler doesn't read cloudflare.config.ts, so it gets the same binding in its own format.
   const dir = mkdtempSync(join(tmpdir(), 'naqsh-d1-'));

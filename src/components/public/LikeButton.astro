@@ -1,6 +1,7 @@
 ---
+import { env } from 'cloudflare:workers';
 import { routes } from '../../config/routes';
-import { copy, site } from '../../config/site.config';
+import { copy } from '../../config/site.config';
 
 interface Props {
   slug: string;
@@ -10,7 +11,7 @@ interface Props {
 
 const { slug, count } = Astro.props;
 ---
-<div class="like" data-like={routes.likes(slug)} data-sitekey={site.turnstileSiteKey}>
+<div class="like" data-like={routes.likes(slug)} data-sitekey={env.TURNSTILE_SITE_KEY}>
   <button type="button" aria-pressed="false"><span aria-hidden="true">♥</span> {copy.like}</button>
   <span data-count>{copy.likeCount(count)}</span>
   <div data-challenge></div>

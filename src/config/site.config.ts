@@ -1,19 +1,14 @@
 /** Site identity and copy — the single source of truth (CLAUDE.md §5). */
 export const site = {
   name: 'Naqsh',
-  /** Production origin for canonical, feed and sitemap URLs. Placeholder until the domain is chosen (Phase 9). */
-  url: 'https://naqsh.example',
+  /** Production origin for canonical, feed and sitemap URLs. */
+  url: 'https://naqsh.ahmxad.workers.dev',
   tagline: 'History, Geography, Timelines',
   description:
     'A public archive of historical research: sourced articles, cited evidence, and the connections between events, people and civilizations.',
   lang: 'en',
   dir: 'ltr',
   skipLinkLabel: 'Skip to content',
-  /**
-   * Public Turnstile key for the like button and admin sign-in. This is Cloudflare's always-passes test key:
-   * it only works with the matching test secret, so a production secret rejects it until Phase 9 sets the real one.
-   */
-  turnstileSiteKey: '1x00000000000000000000AA',
   footerNote: 'Research shared freely, with sources cited on every article.',
 } as const;
 

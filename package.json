@@ -10,6 +10,8 @@
     "build": "astro build",
     "build:seed": "export NAQSH_D1_STATE=.cloudflare/seed-state && npm run db:reset:local && astro build",
     "preview": "astro preview",
+    "deploy": "NAQSH_DEPLOY=1 cf deploy",
+    "deploy:preview": "NAQSH_DEPLOY=1 cf previews deploy",
     "check": "astro check",
     "test": "vitest run --project unit --project integration --project privacy",
     "test:unit": "vitest run --project unit",

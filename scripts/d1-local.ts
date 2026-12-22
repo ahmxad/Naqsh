@@ -12,7 +12,7 @@ import { Miniflare } from 'miniflare';
 import config from '../cloudflare.config.ts';
 import { readStatements } from '../src/db/sql-files.ts';
 
-const { worker } = config();
+const { worker } = config({ isPreview: false, mode: undefined });
 const binding = worker.env.DB;
 if (!binding.id) throw new Error('cloudflare.config.ts: the DB binding needs an id');
 const PERSIST = process.env.NAQSH_D1_STATE ?? '.cloudflare/state'; // where the Cloudflare Vite plugin (npm run dev) persists local resources

@@ -79,7 +79,7 @@ test('signing in sets a hardened cookie that works until sign-out', async ({ req
   expect(preview.status()).toBe(200);
   expect(await preview.text()).toContain('CANARY-DRAFT');
   // Images on admin pages are served by the Worker, not prebuilt like the public ones.
-  const src = /<img[^>]*\ssrc="([^"]+)"/.exec(await (await request.get(adminRoutes.media(), { headers: { Cookie } })).text())![1].replaceAll('&amp;', '&').replaceAll('&#38;', '&');
+  const src = /<img[^>]*\ssrc="([^"]+)"/.exec(await (await request.get(adminRoutes.media(), { headers: { Cookie } })).text())![1].replace(/&(?:amp|#38);/g, '&');
   const image = await request.get(src);
   expect(image.status(), src).toBe(200);
   expect(image.headers()['content-type']).toMatch(/^image\//);

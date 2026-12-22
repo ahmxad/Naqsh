@@ -23,7 +23,7 @@ function fileFor(url: string): string | undefined {
   return [join(assets, path), join(assets, path, 'index.html')].find((f) => existsSync(f) && statSync(f).isFile());
 }
 const attr = (html: string, re: RegExp) => re.exec(html)?.[1];
-const decode = (s: string) => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+const decode = (s: string) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
 describe('built pages', () => {
   it('include every public template', () => {
@@ -137,7 +137,7 @@ describe('feeds', () => {
 describe('JavaScript per article (≤ 15 KB gzipped, CLAUDE.md §7)', () => {
   const articles = pages.filter((p) => p.path.startsWith('/articles/') && p.path !== routes.articles());
   it.each(articles.map((p) => [p.path, p] as const))('%s', (_path, { html }) => {
-    const inline = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join('');
+    const inline = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]).join('');
     const external = [...html.matchAll(/<script\b[^>]*\ssrc="([^"]+)"/g)].map((m) => readFileSync(fileFor(m[1])!, 'utf8')).join('');
     expect(gzipSync(inline + external).length).toBeLessThanOrEqual(15 * 1024);
   });

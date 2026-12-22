@@ -19,7 +19,8 @@ interface Props {
 }
 
 const { title, formError, signedIn = true } = Astro.props;
-const notice = Astro.url.searchParams.get(NOTICE_PARAM);
+// Not on the sign-in page: anyone can link to it with a notice of their own wording.
+const notice = signedIn ? Astro.url.searchParams.get(NOTICE_PARAM) : null;
 const current = Astro.url.pathname;
 const status = signedIn ? await getSiteStatus(createDb(env.DB)) : null;
 const sections = [

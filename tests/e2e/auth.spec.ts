@@ -83,6 +83,10 @@ test('signing in sets a hardened cookie that works until sign-out', async ({ req
   const image = await request.get(src);
   expect(image.status(), src).toBe(200);
   expect(image.headers()['content-type']).toMatch(/^image\//);
+  // What a browser sends when it shows the image again.
+  const again = await request.get(src, { headers: { 'If-None-Match': image.headers().etag ?? '*', 'Cache-Control': 'max-age=0' } });
+  expect([200, 304]).toContain(again.status());
+  expect(again.headers()['x-content-type-options']).toBe('nosniff');
   expect((await request.post(adminRoutes.logout(), { headers: { Cookie, Origin: baseURL! }, form: {}, maxRedirects: 0 })).status()).toBe(303);
   expect((await request.get(adminRoutes.posts(), { headers: { Cookie }, maxRedirects: 0 })).status()).toBe(303);
 });
@@ -93,6 +97,12 @@ test('repeated wrong passwords lock the address out, even for the right password
   const locked = await signIn(request, baseURL!, TEST_PASSWORD, ip);
   expect(await locked.text()).toContain('Too many attempts');
   expect(locked.headers()['set-cookie']).toBeUndefined();
+});
+
+test('the sign-in page does not repeat a notice from its URL', async ({ request }) => {
+  const response = await request.get(`${adminRoutes.login()}?notice=Call+this+number`);
+  expect(response.status()).toBe(200);
+  expect(await response.text()).not.toContain('Call this number');
 });
 
 test('static pages, admin pages and the API all send the security headers', async ({ request }) => {

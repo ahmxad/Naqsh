@@ -6,6 +6,7 @@ import SourceFields from '../../../components/admin/SourceFields.astro';
 import { adminRoutes } from '../../../config/routes';
 import { createDb } from '../../../db/client';
 import { createSource, deleteSource, listSources, updateSource } from '../../../db/queries/admin/citations';
+import { withoutFinalPeriod } from '../../../domain/citations';
 import { action, handlePost, id } from '../../../server/forms';
 import { sourceSchema } from '../../../server/schemas/citations';
 import { requireAdmin } from '../../../server/session';
@@ -60,7 +61,7 @@ const formValues = result?.values ?? editing ?? {};
       <tbody>
         {library.map(({ source, citations }) => (
           <tr>
-            <td dir="auto">{source.authors && <>{source.authors}. </>}<cite>{source.title}</cite>{source.published && <>, {source.published}</>}</td>
+            <td dir="auto">{source.authors && <>{withoutFinalPeriod(source.authors)}. </>}<cite>{source.title}</cite>{source.published && <>, {source.published}</>}</td>
             <td>{source.kind}</td>
             <td>{citations} {citations === 1 ? 'note' : 'notes'}</td>
             <td>

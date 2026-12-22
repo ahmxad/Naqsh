@@ -40,6 +40,9 @@ export function numberNotes<T extends { key: string }>(markdown: string, notes: 
   return { numbered, missing, unused: notes.filter((n) => !referenced.has(n.key)) };
 }
 
+/** "Bloom, Jonathan M." → "Bloom, Jonathan M", for text the citation follows with its own period. */
+export const withoutFinalPeriod = (text: string) => text.replace(/\.$/, '');
+
 export interface BibliographySource {
   id: number;
   kind: 'primary' | 'secondary';

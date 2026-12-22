@@ -32,6 +32,11 @@ test('notes and sources: numbered notes and a primary/secondary bibliography', a
   await expect(sources.getByRole('list', { name: copy.secondarySources })).toContainText('Greek Thought, Arabic Culture');
 });
 
+test('a citation has one period after an author who ends in an initial', async ({ page }) => {
+  await page.goto(routes.article('samarkand-on-the-silk-roads'));
+  await expect(page.getByRole('list', { name: copy.secondarySources })).toContainText('Bloom, Jonathan M. Paper Before Print');
+});
+
 test('documented facts and interpretation are labelled, not just coloured', async ({ page }) => {
   await page.goto(SIEGE);
   await expect(page.locator('[data-claim="fact"] .claim-label')).toHaveText(copy.claimLabels.fact);

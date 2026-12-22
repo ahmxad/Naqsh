@@ -1,6 +1,7 @@
 ---
 import { copy } from '../../config/site.config';
 import type { Source } from '../../db/types';
+import { withoutFinalPeriod } from '../../domain/citations';
 
 interface Props {
   source: Pick<Source, 'title' | 'authors' | 'publisher' | 'published' | 'url' | 'archiveUrl' | 'accessedAt'>;
@@ -9,10 +10,12 @@ interface Props {
 }
 
 const { source, locator } = Astro.props;
-const details = [source.publisher, source.published].filter(Boolean).join(', ');
+const details = [source.publisher, source.published, locator].filter(Boolean).join(', ');
+// With no publisher or date, the locator follows the title directly: "Kitāb al-Fihrist, bk. 7."
+const separator = source.publisher || source.published ? '. ' : ', ';
 ---
 <span class="citation" dir="auto">
-  {source.authors && <>{source.authors}. </>}<cite>{source.title}</cite>{details && <>. {details}</>}{locator && <>, {locator}</>}.
+  {source.authors && <>{withoutFinalPeriod(source.authors)}. </>}<cite>{source.title}</cite>{details && <>{separator}{withoutFinalPeriod(details)}</>}.
   {source.url && <>{' '}<a href={source.url} rel="noopener noreferrer">{new URL(source.url).hostname}</a></>}
   {source.archiveUrl && <> (<a href={source.archiveUrl} rel="noopener noreferrer">{copy.archived}</a>)</>}
   {source.url && source.accessedAt && <>{' '}<span class="accessed">({copy.accessed} <time datetime={source.accessedAt}>{source.accessedAt}</time>)</span></>}

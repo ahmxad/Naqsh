@@ -446,14 +446,15 @@ Items moved out of a finished phase appear unticked in the phase that now owns t
   - [x] Production build reads the remote D1 (`dev: { remote: true }` on the binding, set by `npm run deploy`; read-only use at build time)
   - [x] Set `site.url` in `src/config/site.config.ts` (placeholder `https://naqsh.example` feeds canonical, RSS and sitemap URLs)
   - [x] Apply remote migrations; set `ADMIN_PASSWORD_HASH`, `HASH_SECRET` and `TURNSTILE_SECRET_KEY`
-  - [ ] Set `DEPLOY_HOOK_URL` and `GITHUB_MEDIA_TOKEN` (empty for now, so rebuilds and uploads answer "not configured")
+  - [x] Set `DEPLOY_HOOK_URL` and `GITHUB_MEDIA_TOKEN` (fine-grained, this repo only, Contents write; **expires 2027-12-23**)
   - [x] Create the Turnstile widget; the site key is a binding in `cloudflare.config.ts`, and only production deploys use the real one
-  - [ ] Connect the GitHub repo via Workers Builds; create the deploy hook
+  - [x] Connect the GitHub repo via Workers Builds (`main` → `npm run deploy`; branch previews off); create the deploy hook
   - [x] Production and preview environments (preview uses a separate D1 database)
   - [ ] Measure a media upload's CPU time on the deployed Worker (free plan: 10 ms CPU/request; hashing and base64 of a large image may exceed it). If it does, lower `MAX_UPLOAD_BYTES` or upload from local dev
   - [x] Post-deploy smoke test workflow (no secrets)
   - [x] Try `npm run db:backup -- --remote` and a restore into a second remote database; complete the runbook in `docs/operations.md`
-  - [ ] Check usage dashboards after 48 h
+  - [ ] Check usage dashboards after 48 h (from 2026-12-24)
+  - [ ] Remove the `svgo` override in `package.json` once svgo itself depends on css-select 7
 - **Deliverables:** production deployment; runbook.
 - **Depends on:** Phase 8.
 - **Acceptance:** production passes smoke E2E; admin login works only for owner; no card added anywhere; usage within free tier after 48 h.

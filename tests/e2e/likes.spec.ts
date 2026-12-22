@@ -2,6 +2,7 @@
 // token; the server still checks that token with Cloudflare's test secret.
 import { randomBytes } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 import { routes } from '../../src/config/routes';
 import { copy } from '../../src/config/site.config';
 import { DUMMY_TOKEN, stubTurnstile } from '../helpers/auth';
@@ -31,6 +32,8 @@ test('likes once from the keyboard, says so, and remembers it', async ({ page })
   await expect(page.locator('.like').getByRole('status')).toHaveText(copy.likeThanks);
   await expect(button).toHaveAttribute('aria-pressed', 'true');
   await expect(button).toBeFocused();
+  // The pressed state has its own colors.
+  expect((await new AxeBuilder({ page }).include('.like').analyze()).violations).toEqual([]);
   // Other browsers' tests may like the same article meanwhile, so only a lower bound is stable.
   expect(await count(page)).toBeGreaterThan(before);
 

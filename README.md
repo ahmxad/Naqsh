@@ -26,10 +26,11 @@ In a non-interactive shell, `astro dev` runs in the background; stop it with `np
   - `npm run db:reset:local` — recreate it: apply migrations and load the development seed
   - `npm run db:migrate:local` / `npm run db:seed:local` — run one step
   - After editing `src/db/schema.ts`: `npm run db:generate`, then `npm run db:migrate:local`
+- Back up the local content with `npm run db:backup`; restoring and production are covered in [`docs/operations.md`](./docs/operations.md).
 - Local secrets go in `.dev.vars` (git-ignored). Never commit secrets.
 - Admin dashboard: run `npm run admin:password` once, save the password it prints in a password manager, and put the lines below it in `.dev.vars`. Then `npm run dev` and open `/admin/`. Lost the password? Run it again and replace the lines.
 - Media uploads commit images to this repo through the GitHub API. To enable them, create a fine-grained token (GitHub → Settings → Developer settings → Fine-grained tokens) with access to this repository only and **Contents: Read and write**, then add `GITHUB_MEDIA_TOKEN=<token>` to `.dev.vars` and restart `npm run dev`. Each upload is a commit on `main`: run `git pull` to see the image locally.
 - Bindings (D1, vars) are declared in `cloudflare.config.ts`.
 - Design tokens live in `src/styles/tokens.css`; site copy in `src/config/`. While `npm run dev` runs, `/styleguide` shows every token.
 
-Project rules and conventions: [`CLAUDE.md`](./CLAUDE.md). Roadmap and architecture decisions: [`PLAN.md`](./PLAN.md).
+Security overview: [`docs/security.md`](./docs/security.md). Project rules and conventions: [`CLAUDE.md`](./CLAUDE.md). Roadmap and architecture decisions: [`PLAN.md`](./PLAN.md).

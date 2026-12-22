@@ -51,7 +51,8 @@ Open decisions (owner to confirm, see PLAN.md §"Decisions needed"): admin auth 
 ├─ cloudflare.config.ts    # Worker name + bindings (D1, vars). No secrets. (The adapter ignores wrangler.toml.)
 ├─ drizzle.config.ts       # drizzle-kit: schema.ts → migrations/
 ├─ migrations/             # generated SQL migrations (committed; never hand-edited after apply)
-├─ scripts/                # node-only tooling (d1-local.ts: local migrate/seed/reset; admin-password.ts)
+├─ docs/                   # security.md (controls, reviews) · operations.md (backup, restore, incidents, usage)
+├─ scripts/                # node-only tooling (d1-local.ts: local migrate/seed/reset; d1-backup.ts; admin-password.ts)
 ├─ public/                 # static files served as-is (`_headers`: security headers for static pages)
 ├─ src/
 │  ├─ config/              # SINGLE SOURCE OF TRUTH for non-visual config
@@ -66,6 +67,7 @@ Open decisions (owner to confirm, see PLAN.md §"Decisions needed"): admin auth 
 │  │  ├─ schema.ts         # all tables, enums, relations (Drizzle)
 │  │  ├─ types.ts          # inferred row/insert types re-exported from schema
 │  │  ├─ client.ts         # createDb(env.DB) → typed Drizzle client
+│  │  ├─ backup.ts         # backup format: restore statements, tables left out (node-only)
 │  │  ├─ seed.sql          # development seed (never production content)
 │  │  └─ queries/          # public.ts (published-only reads) · admin/ (admin reads + mutations, one file per domain)
 │  ├─ domain/              # pure logic, no I/O (slugify, tree building, relation normalization, citation numbering)
@@ -172,7 +174,7 @@ Accessibility (WCAG 2.2 AA):
 - Before pushing: `git fetch` and confirm `origin/main` has not moved unexpectedly. Dashboard media uploads (`chore(media): add src/assets/media/…`, ADR-003) are expected commits: pull them, don't report them.
 - **Never** force-push, rebase published history, `reset --hard` over user work, or amend pushed commits.
 - If the working tree is dirty with unknown changes, the branch is unexpected, or the remote has unreviewed commits: **stop and report**.
-- Never commit `.dev.vars`, `.env*`, `.wrangler/`, `.cloudflare/`, `.astro/`, `node_modules/`, or build output (`.cloudflare/output/`).
+- Never commit `.dev.vars`, `.env*`, `.wrangler/`, `.cloudflare/`, `.astro/`, `node_modules/`, `backups/` (contains drafts), or build output (`.cloudflare/output/`).
 
 ## 10. Testing & verification
 

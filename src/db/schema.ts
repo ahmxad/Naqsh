@@ -1,7 +1,6 @@
 /**
  * Database schema — single source of truth for tables, enums and constraints (CLAUDE.md §5).
  * After changing it: `npm run db:generate` (writes a migration), then `npm run db:migrate:local`.
- * Likes and sessions (Phase 7) come later.
  */
 import { sql } from 'drizzle-orm';
 import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
@@ -67,6 +66,8 @@ export const posts = sqliteTable(
     layout: text('layout', { enum: POST_LAYOUTS }).notNull().default('standard'),
     accent: text('accent', { enum: POST_ACCENTS }).notNull().default('lapis'),
     theme: text('theme', { enum: POST_THEMES }).notNull().default('auto'),
+    /** Cached count of `likes` rows, recomputed on every like, so reading it never scans them. */
+    likeCount: integer('like_count').notNull().default(0),
     ...timestamps,
   },
   (t) => [
@@ -220,4 +221,38 @@ export const siteStatus = sqliteTable(
     rebuildRequestedAt: integer('rebuild_requested_at', { mode: 'timestamp_ms' }),
   },
   (t) => [check('site_status_single_row', sql`${t.id} = 1`)],
+);
+
+/** Anonymous likes. Both hashes are keyed and change daily (src/server/likes.ts); an IP address is never stored. */
+export const likes = sqliteTable(
+  'likes',
+  {
+    postId: integer('post_id')
+      .notNull()
+      .references(() => posts.id, { onDelete: 'cascade' }),
+    /** IP + browser: one like per reader, post and day. */
+    voterHash: text('voter_hash').notNull(),
+    /** IP only, for the rate limit (a browser can change its user agent). */
+    ipHash: text('ip_hash').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.postId, t.voterHash] }), index('likes_ip_created_idx').on(t.ipHash, t.createdAt)],
+);
+
+/** Signed-in admin sessions. Only the token's hash is stored, so a database leak can't be used to sign in. */
+export const sessions = sqliteTable('sessions', {
+  tokenHash: text('token_hash').primaryKey(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  lastSeenAt: integer('last_seen_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+/** Recent sign-in attempts per hashed IP, for the lockout; cleared by a successful sign-in. */
+export const loginAttempts = sqliteTable(
+  'login_attempts',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    ipHash: text('ip_hash').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [index('login_attempts_ip_created_idx').on(t.ipHash, t.createdAt)],
 );

@@ -8,10 +8,13 @@ import { createDb } from '../../../db/client';
 import { createSource, deleteSource, listSources, updateSource } from '../../../db/queries/admin/citations';
 import { action, handlePost, id } from '../../../server/forms';
 import { sourceSchema } from '../../../server/schemas/citations';
+import { requireAdmin } from '../../../server/session';
 
 export const prerender = false;
 
 const db = createDb(env.DB);
+const denied = await requireAdmin(db, Astro.request);
+if (denied) return denied;
 const result = await handlePost(Astro.request, Astro.url, {
   create: action(sourceSchema, 'Source added.', async (input) => void (await createSource(db, input))),
   update: action(sourceSchema.extend({ sourceId: id }), 'Source saved.', async ({ sourceId, ...input }) => {

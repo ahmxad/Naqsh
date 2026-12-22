@@ -1,7 +1,7 @@
 {
   "ci": {
     "collect": {
-      "startServerCommand": "npx astro preview --port 4398 --host 127.0.0.1 --ignore-lock",
+      "startServerCommand": "NAQSH_D1_STATE=.cloudflare/seed-state npx astro preview --port 4398 --host 127.0.0.1 --ignore-lock",
       "startServerReadyPattern": "4398",
       "url": [
         "http://127.0.0.1:4398/",

@@ -1,6 +1,6 @@
 /**
  * Admin-only queries (site rebuild status). Never import from public pages; callers must have checked the
- * admin session server-side (Phase 7).
+ * admin session server-side.
  */
 import { eq } from 'drizzle-orm';
 import type { Db } from '../../client';

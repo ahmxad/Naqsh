@@ -12,11 +12,14 @@ import { createNote, deleteNote, listSources, updateNote } from '../../../../db/
 import { numberNotes } from '../../../../domain/citations';
 import { action, handlePost, id } from '../../../../server/forms';
 import { noteSchema } from '../../../../server/schemas/citations';
+import { requireAdmin } from '../../../../server/session';
 
 export const prerender = false;
 
 const postId = id.safeParse(Astro.params.id);
 const db = createDb(env.DB);
+const denied = await requireAdmin(db, Astro.request);
+if (denied) return denied;
 const found = postId.success ? await getPost(db, postId.data) : null;
 if (!found) return new Response('Post not found', { status: 404 });
 const { post } = found;

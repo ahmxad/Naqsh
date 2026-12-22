@@ -7,6 +7,8 @@ const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const notice = (page: Page) => page.getByRole('status');
 
 test('create → cite → categorize → connect → publish → visible on the public site', async ({ page }) => {
+  // Many first visits, each compiled on demand by astro dev: over 30 s on a busy machine.
+  test.setTimeout(90_000);
   const title = 'The Battle of Talas, 751';
   const article = routes.article('the-battle-of-talas-751');
 

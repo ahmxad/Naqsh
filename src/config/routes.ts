@@ -8,6 +8,8 @@ export const routes = {
   categories: () => '/categories/',
   /** A category by its slug path from the root, e.g. ['history', 'islamic-world']. */
   category: (slugPath: readonly string[]) => `/categories/${slugPath.map(segment).join('/')}/`,
+  /** Like count (GET) and like (POST) of a published article. */
+  likes: (slug: string) => `/api/likes/${segment(slug)}/`,
   rss: () => '/rss.xml',
   sitemap: () => '/sitemap.xml',
   robots: () => '/robots.txt',
@@ -17,6 +19,8 @@ export const routes = {
 
 /** Admin dashboard (on-demand, guarded in src/middleware.ts). Posts are addressed by id: slugs change. */
 export const adminRoutes = {
+  login: () => '/admin/login/',
+  logout: () => '/admin/logout/',
   posts: () => '/admin/',
   newPost: () => '/admin/posts/new/',
   post: (id: number) => `/admin/posts/${id}/`,
@@ -29,7 +33,7 @@ export const adminRoutes = {
   rebuild: () => '/admin/rebuild/',
 } as const;
 
-/** Paths served by the Worker on demand (also listed as runWorkerFirst in cloudflare.config.ts). */
+/** Paths behind the admin session. These and /api/ are also listed as runWorkerFirst in cloudflare.config.ts. */
 export const isAdminPath = (path: string) => path === '/admin' || path.startsWith('/admin/');
 
 /** Absolute URL for feeds, sitemaps, canonical and Open Graph tags. */

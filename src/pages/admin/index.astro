@@ -8,6 +8,7 @@ import { POST_STATUSES } from '../../db/schema';
 import { listCategories } from '../../db/queries/public';
 import { listPosts } from '../../db/queries/admin/posts';
 import { flattenTree } from '../../domain/category-tree';
+import { requireAdmin } from '../../server/session';
 
 export const prerender = false;
 
@@ -21,6 +22,8 @@ const filters = z
   .parse(Object.fromEntries(Astro.url.searchParams));
 
 const db = createDb(env.DB);
+const denied = await requireAdmin(db, Astro.request);
+if (denied) return denied;
 const [posts, categories] = await Promise.all([
   listPosts(db, { status: filters.status, categoryId: filters.category, q: filters.q || undefined }),
   listCategories(db),

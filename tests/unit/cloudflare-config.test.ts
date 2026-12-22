@@ -8,8 +8,8 @@ describe('cloudflare.config.ts', () => {
   // If the config starts branching on ctx.mode, test each mode here.
   const env = defineWorker().worker.env as Record<string, Binding>;
 
-  it('sends admin paths to the Worker before the static 404 page answers them', () => {
-    expect(defineWorker().worker.assets).toMatchObject({ notFoundHandling: '404-page', runWorkerFirst: ['/admin', '/admin/*'] });
+  it('sends admin and API paths to the Worker before the static 404 page answers them', () => {
+    expect(defineWorker().worker.assets).toMatchObject({ notFoundHandling: '404-page', runWorkerFirst: ['/admin', '/admin/*', '/api/*', '/_image'] });
     for (const path of ['/admin', '/admin/', '/admin/posts/1/']) expect(isAdminPath(path)).toBe(true);
     for (const path of ['/administration/', '/articles/admin/']) expect(isAdminPath(path)).toBe(false);
   });

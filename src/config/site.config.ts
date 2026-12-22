@@ -9,6 +9,11 @@ export const site = {
   lang: 'en',
   dir: 'ltr',
   skipLinkLabel: 'Skip to content',
+  /**
+   * Public Turnstile key for the like button and admin sign-in. This is Cloudflare's always-passes test key:
+   * it only works with the matching test secret, so a production secret rejects it until Phase 9 sets the real one.
+   */
+  turnstileSiteKey: '1x00000000000000000000AA',
   footerNote: 'Research shared freely, with sources cited on every article.',
 } as const;
 
@@ -34,6 +39,11 @@ export const copy = {
   accessed: 'accessed',
   connections: 'Connections',
   claimLabels: { fact: 'Documented', interpretation: 'Interpretation' },
+  like: 'Like this article',
+  likeCount: (n: number) => (n === 1 ? '1 like' : `${n} likes`),
+  likeChecking: 'Checking…',
+  likeThanks: 'Thank you. Your like was counted.',
+  likeFailed: 'Your like could not be saved. Please try again later.',
   videoLabel: 'Play video (loads YouTube)',
   rssTitle: 'RSS feed',
   notFoundTitle: 'Page not found',

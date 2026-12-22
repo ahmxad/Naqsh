@@ -9,10 +9,13 @@ import { action, handlePost, id } from '../../../server/forms';
 import { githubTarget, MAX_UPLOAD_BYTES, uploadMedia } from '../../../server/github-media';
 import { loadMediaImage } from '../../../server/media-files';
 import { altSchema, uploadSchema } from '../../../server/schemas/media';
+import { requireAdmin } from '../../../server/session';
 
 export const prerender = false;
 
 const db = createDb(env.DB);
+const denied = await requireAdmin(db, Astro.request);
+if (denied) return denied;
 const target = githubTarget(env);
 const result = await handlePost(Astro.request, Astro.url, {
   upload: action(uploadSchema, 'Image committed to the repository. Pull it locally to see it here; the next build publishes it.', async ({ file, alt }) =>

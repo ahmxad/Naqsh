@@ -10,11 +10,14 @@ import { getPost } from '../../../../db/queries/admin/posts';
 import { listConnections } from '../../../../db/queries/admin/connections';
 import { breadcrumb } from '../../../../domain/category-tree';
 import { id } from '../../../../server/forms';
+import { requireAdmin } from '../../../../server/session';
 
 export const prerender = false;
 
 const postId = id.safeParse(Astro.params.id);
 const db = createDb(env.DB);
+const denied = await requireAdmin(db, Astro.request);
+if (denied) return denied;
 const found = postId.success ? await getPost(db, postId.data) : null;
 if (!found) return new Response('Post not found', { status: 404 });
 const { post } = found;

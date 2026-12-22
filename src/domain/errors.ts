@@ -17,6 +17,10 @@ export type DomainErrorCode =
   | 'duplicate_media'
   | 'missing_alt'
   | 'rebuild_unavailable'
+  | 'not_configured'
+  | 'verification_failed'
+  | 'login_failed'
+  | 'rate_limited'
   | 'not_found';
 
 /** An expected, user-correctable failure (the admin UI shows `message`). */

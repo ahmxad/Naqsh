@@ -3,14 +3,36 @@ import { defineMiddleware } from 'astro:middleware';
 import { adminRoutes, isAdminPath } from './config/routes';
 import { createDb } from './db/client';
 import { markContentChanged } from './db/queries/admin/site';
+import { addSecurityHeaders } from './server/security-headers';
+import { requireAdmin } from './server/session';
 
-// shortcut: the dashboard exists only under `astro dev` until Phase 7 adds login and sessions;
-// a production build answers every admin path with 404. Phase 7 replaces this with the session guard.
-export const onRequest = defineMiddleware(async ({ url, request }, next) => {
-  if (!isAdminPath(url.pathname)) return next();
-  if (!import.meta.env.DEV) return new Response('Not found', { status: 404 });
-  const response = await next();
+/** Admin forms that change no content. */
+const notContent: string[] = [adminRoutes.login(), adminRoutes.logout(), adminRoutes.rebuild()];
+
+/** Session guard for /admin, origin check for every change, and security headers (CLAUDE.md §8). */
+export const onRequest = defineMiddleware(async ({ url, request, isPrerendered }, next) => {
+  const admin = isAdminPath(url.pathname);
+  // Built pages are static files: their headers come from public/_headers.
+  if (isPrerendered && !admin) return next();
+
+  const path = url.pathname.replace(/\/?$/, '/');
+  const respond = async () => {
+    // Stricter than Astro's checkOrigin, which lets JSON and requests without an Origin through. Browsers always send one.
+    if (request.method !== 'GET' && request.method !== 'HEAD' && request.headers.get('origin') !== url.origin) {
+      return new Response('Cross-site requests are not allowed.', { status: 403 });
+    }
+    if (admin && path !== adminRoutes.login()) {
+      const denied = await requireAdmin(createDb(env.DB), request);
+      if (denied) return denied;
+    }
+    return next();
+  };
+
+  const response = await respond();
   // Admin forms redirect (303) only after a successful change, so the public site may now be behind.
-  if (request.method === 'POST' && response.status === 303 && url.pathname !== adminRoutes.rebuild()) await markContentChanged(createDb(env.DB));
+  if (admin && request.method === 'POST' && response.status === 303 && !notContent.includes(path)) await markContentChanged(createDb(env.DB));
+  addSecurityHeaders(response.headers);
+  // Not no-store: that would also stop browsers from restoring a half-written form on Back.
+  if (admin) response.headers.set('Cache-Control', 'private, no-cache');
   return response;
 });

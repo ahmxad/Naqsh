@@ -14,12 +14,14 @@ interface Props {
   title: string;
   /** A failed form submission to report above the page content. */
   formError?: FormError | null;
+  /** False on the sign-in page: no navigation and no site status for strangers. */
+  signedIn?: boolean;
 }
 
-const { title, formError } = Astro.props;
+const { title, formError, signedIn = true } = Astro.props;
 const notice = Astro.url.searchParams.get(NOTICE_PARAM);
 const current = Astro.url.pathname;
-const status = await getSiteStatus(createDb(env.DB));
+const status = signedIn ? await getSiteStatus(createDb(env.DB)) : null;
 const sections = [
   { label: 'Posts', href: adminRoutes.posts() },
   { label: 'Sources', href: adminRoutes.sources() },
@@ -44,17 +46,25 @@ const isCurrent = (href: string) => (href === adminRoutes.posts() ? current === 
     <a class="skip-link" href="#main">{site.skipLinkLabel}</a>
     <header class="admin-header">
       <a class="brand" href={adminRoutes.posts()}>{site.name} admin</a>
-      <nav aria-label="Admin">
-        <ul>
-          {sections.map((s) => <li><a href={s.href} aria-current={isCurrent(s.href) ? 'page' : undefined}>{s.label}</a></li>)}
-        </ul>
-      </nav>
-      <form method="post" action={adminRoutes.rebuild()} class="rebuild">
-        <input type="hidden" name="back" value={current} />
-        <span class="status" data-pending={status.pending}>{status.pending ? 'Changes not yet on the public site' : 'Public site is up to date'}</span>
-        <button class="secondary">Rebuild site</button>
-      </form>
+      {status && (
+        <nav aria-label="Admin">
+          <ul>
+            {sections.map((s) => <li><a href={s.href} aria-current={isCurrent(s.href) ? 'page' : undefined}>{s.label}</a></li>)}
+          </ul>
+        </nav>
+        <form method="post" action={adminRoutes.rebuild()} class="actions">
+          <input type="hidden" name="back" value={current} />
+          <span class="status" data-pending={status.pending}>{status.pending ? 'Changes not yet on the public site' : 'Public site is up to date'}</span>
+          <button class="secondary">Rebuild site</button>
+        </form>
+      )}
       <a href={routes.home()}>View site</a>
+      {status && (
+        <form method="post" action={adminRoutes.logout()} class="actions">
+          <button class="secondary">Sign out</button>
+          <button class="secondary" name="everywhere">Sign out everywhere</button>
+        </form>
+      )}
     </header>
     <main id="main" tabindex="-1">
       {notice && <p class="notice" role="status">{notice}</p>}
@@ -94,13 +104,13 @@ const isCurrent = (href: string) => (href === adminRoutes.posts() ? current === 
     font-weight: var(--weight-semibold);
     text-decoration-thickness: var(--border-width-accent);
   }
-  .rebuild {
+  .actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
   }
-  .rebuild button {
+  .actions button {
     padding: var(--space-1) var(--space-3);
   }
   .status {

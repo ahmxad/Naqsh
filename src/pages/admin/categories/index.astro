@@ -7,10 +7,13 @@ import { createCategory, deleteCategory, reorderCategory, updateCategory } from 
 import { flattenTree, subtreeIds } from '../../../domain/category-tree';
 import { action, handlePost } from '../../../server/forms';
 import { categoryIdSchema, categorySchema, reorderSchema } from '../../../server/schemas/taxonomy';
+import { requireAdmin } from '../../../server/session';
 
 export const prerender = false;
 
 const db = createDb(env.DB);
+const denied = await requireAdmin(db, Astro.request);
+if (denied) return denied;
 const result = await handlePost(Astro.request, Astro.url, {
   // New categories go last among their siblings.
   create: action(categorySchema, 'Category created.', async (input) => void (await createCategory(db, { ...input, sortOrder: 1_000_000 }))),

@@ -1,0 +1,39 @@
+---
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { adminRoutes } from '../../config/routes';
+import { site } from '../../config/site.config';
+import { createDb } from '../../db/client';
+import { action, handlePost } from '../../server/forms';
+import { logIn, loginSchema } from '../../server/login';
+import { setSessionCookie } from '../../server/session';
+
+export const prerender = false;
+
+const result = await handlePost(Astro.request, Astro.url, {
+  login: action(loginSchema, 'Signed in.', async (input) => {
+    setSessionCookie(Astro.cookies, await logIn(createDb(env.DB), env, Astro.request, input));
+    return adminRoutes.posts();
+  }),
+});
+if (result instanceof Response) return result;
+---
+<AdminLayout title="Sign in" formError={result} signedIn={false}>
+  <h1>Sign in</h1>
+  <form method="post" class="stack">
+    <div>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="200" />
+    </div>
+    <div class="cf-turnstile" data-sitekey={site.turnstileSiteKey}></div>
+    <noscript><p>Signing in needs JavaScript, for the check that you are human.</p></noscript>
+    <button name="intent" value="login">Sign in</button>
+  </form>
+  <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+</AdminLayout>
+
+<style>
+  form {
+    max-width: var(--sidebar-width);
+  }
+</style>

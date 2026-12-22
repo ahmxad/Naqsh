@@ -33,6 +33,22 @@ export default defineConfig({
   }),
   // Admin sessions live in D1 (ADR-002); turn off the adapter's default KV session store.
   session: false,
+  // Strict CSP with a hash for every inline script and style; the headers <meta> can't carry are in public/_headers
+  // and src/server/security-headers.ts. Turnstile: like button and admin sign-in. YouTube: click-to-load videos.
+  security: {
+    csp: {
+      directives: [
+        "default-src 'self'",
+        "base-uri 'none'",
+        "form-action 'self'",
+        "object-src 'none'",
+        "frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com",
+      ],
+      scriptDirective: { resources: ["'self'", 'https://challenges.cloudflare.com'] },
+      // style="" attributes only (admin category indentation), never <style> or <link>.
+      styleDirective: { resources: [{ resource: "'unsafe-inline'", kind: 'attribute' }] },
+    },
+  },
   fonts: [
     {
       provider: fontProviders.local(),

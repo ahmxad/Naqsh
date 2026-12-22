@@ -8,10 +8,13 @@ import { languageName } from '../../../domain/language';
 import { createPost } from '../../../db/queries/admin/posts';
 import { action, handlePost } from '../../../server/forms';
 import { newPostSchema } from '../../../server/schemas/post';
+import { requireAdmin } from '../../../server/session';
 
 export const prerender = false;
 
 const db = createDb(env.DB);
+const denied = await requireAdmin(db, Astro.request);
+if (denied) return denied;
 const result = await handlePost(Astro.request, Astro.url, {
   create: action(newPostSchema, 'Draft created.', async (input) => adminRoutes.post((await createPost(db, input)).id)),
 });

@@ -1,6 +1,6 @@
 /**
  * Admin-only queries (posts). Never import from public pages; callers must have checked the
- * admin session server-side (Phase 7). Input shapes are validated with Zod at the HTTP boundary (src/server/).
+ * admin session server-side. Input shapes are validated with Zod at the HTTP boundary (src/server/).
  */
 import { and, asc, desc, eq, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../../client';

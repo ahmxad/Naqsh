@@ -1,6 +1,6 @@
 /**
  * Admin-only queries (connections). Never import from public pages; callers must have checked the
- * admin session server-side (Phase 7). Input shapes are validated with Zod at the HTTP boundary (src/server/).
+ * admin session server-side. Input shapes are validated with Zod at the HTTP boundary (src/server/).
  */
 import { asc, eq } from 'drizzle-orm';
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core';

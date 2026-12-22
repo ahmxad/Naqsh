@@ -1,0 +1,39 @@
+# Checks the live site after each Cloudflare build (Workers Builds reports it as a check run), weekly, and on demand.
+# Uses no secrets and only reads. check_run workflows always run the version on the default branch.
+name: Smoke
+
+on:
+  check_run:
+    types: [completed]
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: smoke
+    if: github.event_name != 'check_run' || (startsWith(github.event.check_run.name, 'Workers Builds') && github.event.check_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install (locked)
+        run: npm ci
+
+      - name: Smoke test the live site
+        run: npm run test:smoke

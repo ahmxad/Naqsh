@@ -9,6 +9,8 @@ export default defineConfig({
       { test: { name: 'privacy', include: ['tests/privacy/**/*.test.ts'], testTimeout: 30_000, hookTimeout: 60_000 } },
       // Needs `npm run build` first.
       { test: { name: 'build', include: ['tests/build/**/*.test.ts'] } },
+      // Against the live site (site.url); run by .github/workflows/smoke.yml after a deploy.
+      { test: { name: 'smoke', include: ['tests/smoke/**/*.test.ts'], testTimeout: 30_000, retry: 2 } },
     ],
   },
 });

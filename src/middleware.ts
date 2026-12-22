@@ -28,7 +28,9 @@ export const onRequest = defineMiddleware(async ({ url, request, isPrerendered }
     return next();
   };
 
-  const response = await respond();
+  // A copy: responses passed on from fetch (images in astro dev) have read-only headers.
+  const answer = await respond();
+  const response = new Response(answer.body, answer);
   // Admin forms redirect (303) only after a successful change, so the public site may now be behind.
   if (admin && request.method === 'POST' && response.status === 303 && !notContent.includes(path)) await markContentChanged(createDb(env.DB));
   addSecurityHeaders(response.headers);

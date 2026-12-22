@@ -1,6 +1,6 @@
 /**
  * Reader-facing queries. Every query here filters on `isPublished`: drafts never leave the
- * database through this module (enforced by tests/integration/draft-isolation.test.ts).
+ * database through this module (enforced by tests/privacy/draft-isolation.test.ts).
  */
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { alias, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';

@@ -11,6 +11,9 @@ dist/
 .dev.vars*
 .env*
 
+# database backups: they contain drafts, and this repository is public
+backups/
+
 # OS / editor
 .DS_Store
 *.log

@@ -7,7 +7,7 @@ const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' 
 const tracked = git('ls-files', '-z').split('\0').filter(Boolean);
 
 describe('repository hygiene', () => {
-  it.each(['.dev.vars', '.dev.vars.production', '.env', '.env.local', '.wrangler/state/x', '.cloudflare/state/x', '.cloudflare/output/x', '.astro/x', 'node_modules/x'])(
+  it.each(['.dev.vars', '.dev.vars.production', '.env', '.env.local', '.wrangler/state/x', '.cloudflare/state/x', '.cloudflare/output/x', '.astro/x', 'node_modules/x', 'backups/x.sql'])(
     'git ignores %s',
     (path) => {
       // `git check-ignore` exits non-zero (throws) when the path is NOT ignored.
@@ -16,7 +16,7 @@ describe('repository hygiene', () => {
   );
 
   it('tracks no secret or local-state files', () => {
-    const forbidden = tracked.filter((f) => /(^|\/)(\.dev\.vars|\.env)(\..*)?$|^\.(wrangler|cloudflare|astro)\//.test(f));
+    const forbidden = tracked.filter((f) => /(^|\/)(\.dev\.vars|\.env)(\..*)?$|^(\.(wrangler|cloudflare|astro)|backups)\//.test(f));
     expect(forbidden).toEqual([]);
   });
 

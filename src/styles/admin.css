@@ -75,6 +75,15 @@
   accent-color: var(--color-accent);
 }
 
+.admin td > a,
+.admin details.confirm > summary {
+  min-inline-size: var(--space-5);
+  min-block-size: var(--space-5);
+}
+.admin td > a {
+  display: inline-block;
+}
+
 .admin .check {
   display: flex;
   gap: var(--space-2);

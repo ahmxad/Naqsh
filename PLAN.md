@@ -1,6 +1,6 @@
 # PLAN.md — Naqsh Implementation Plan
 
-Status: **Phases 1–6 done. Next: Phase 7 — Admin Authentication & Anonymous Likes** (start only after the owner says go).
+Status: **Phases 1–7 done. Next: Phase 8 — Testing, Security & Optimization** (start only after the owner says go).
 
 ## Progress
 
@@ -11,8 +11,8 @@ Status: **Phases 1–6 done. Next: Phase 7 — Admin Authentication & Anonymous 
 - [x] Phase 4 — Historical connections engine
 - [x] Phase 5 — Public blog UI & accessibility
 - [x] Phase 6 — Admin dashboard
-- [ ] Phase 7 — Admin authentication & anonymous likes ← **next**
-- [ ] Phase 8 — Testing, security & optimization
+- [x] Phase 7 — Admin authentication & anonymous likes
+- [ ] Phase 8 — Testing, security & optimization ← **next**
 - [ ] Phase 9 — Deployment to Cloudflare Workers
 
 Per-task checklists are under each phase in [Phases](#phases).
@@ -97,7 +97,7 @@ Naqsh needs relational data (posts, nested categories, sources, citations, typed
 
 ## ADR-002 — Admin authentication
 
-**Status:** Accepted by default (option 1) — owner may still override before Phase 7
+**Status:** Accepted (owner, 2026-12-22): option 1 with a *generated* password
 
 Finding: **Cloudflare Access (Zero Trust Free) requires entering payment details during onboarding**, even though it doesn't charge ("this step is still needed but you will not be charged" — Cloudflare One setup docs, 2026-10-12). That violates the no-card rule, so it's dropped from the plan.
 
@@ -106,11 +106,18 @@ Options:
 2. **GitHub OAuth restricted to one GitHub user ID**: free, no card, no password to manage; adds an OAuth app and a dependency on GitHub availability.
 3. Passkeys (WebAuthn): strongest, but more code to get right; can be added later on top of option 1.
 
+**Decision (2026-12-22).** Option 1's slow password hash doesn't fit the free plan: Workers Free allows 10 ms of CPU per request (limits page, 2026-12-22), while PBKDF2-SHA-256 with 100,000 iterations took about 70 ms on the development machine, and Workers reportedly refuses more than 100,000 (workerd issue #1346, still open). Slow hashes exist to protect guessable passwords, so the password is instead generated with 256 random bits (`npm run admin:password`) and stored as an HMAC-SHA-256 keyed with `HASH_SECRET`. **Never replace it with a password someone made up**: the fast hash would then be weak.
+
 ### Security model (applies to any option)
 - Middleware guards `/admin/*` and mutating `/api/*`; handlers re-check (defence in depth).
 - CSRF: `SameSite=Strict` + `Origin` header check on all mutations.
 - Logout deletes the session row; all sessions can be revoked from the dashboard.
 - Secrets only in Cloudflare secrets / `.dev.vars`.
+- Sign-in order: Turnstile, then at most 5 attempts per address in 15 minutes, then the password. IPv6 addresses count per /64.
+- Sessions: 12 h idle, 7 days absolute; a new sign-in replaces the browser's old session. An expired session answers a form post with 401 and an explanation, not a redirect, so typed text isn't lost.
+- CSP: Astro hashes every inline script and `<style>` (`astro.config.mjs`); `style=""` attributes are allowed. Other headers: `public/_headers` for static pages, `src/server/security-headers.ts` for the Worker, kept equal by a test.
+- Assumption: `CF-Connecting-IP` is trustworthy because Cloudflare overwrites it. This holds only while the Worker is reached through Cloudflare.
+- Likes: `HASH_SECRET` plus the database would allow testing guessed IPs against a like's hash, so the secret must stay out of backups.
 - Assumption: a single admin; no role system. Limitation: no 2FA in option 1 until passkeys are added.
 
 ---
@@ -162,7 +169,7 @@ Recommendation: start with **repo-based media** (zero risk to the $0 rule); swit
 - **relation_types**: id, key, label, inverse_label, symmetric (bool). Seeded: related-event (sym), predecessor ↔ consequence, related-person (sym), related-civilization (sym), contrasting-account (sym). New types = new rows, no schema change.
 - **relations**: id, from_post_id, to_post_id, type_id, note, created_at. Stored **once**; unique (from, to, type); symmetric types stored with normalized order (`from < to`); CHECK from ≠ to. Backlinks = reverse query using `inverse_label`.
 - **media**: id, path/key, alt (required), caption, credit/licence, width, height.
-- **likes**: post_id, voter_hash (SHA-256 of IP + UA + daily rotating salt), created_at. Unique (post_id, voter_hash). Counter cached on posts or via a count view.
+- **likes**: post_id, voter_hash (HMAC of IP + UA + day), ip_hash (HMAC of IP + day, for the rate limit), created_at. Primary key (post_id, voter_hash). Count cached in `posts.like_count`.
 - **sessions**, **login_attempts**: admin auth only.
 
 ---
@@ -384,18 +391,24 @@ Items moved out of a finished phase appear unticked in the phase that now owns t
 - **Commits:** one per area, e.g. `feat(admin): add post editor`, `feat(admin): add source and citation manager`, `feat(admin): add connections manager`, `feat(admin): add category tree manager`, `feat(admin): add presentation controls`, `feat(admin): add media manager`, `feat(admin): trigger rebuild on publish`.
 
 ### Phase 7 — Admin Authentication & Anonymous Likes
-- [ ] **Phase 7 complete**
+- [x] **Phase 7 complete** (2026-12-22)
 - **Objectives:** lock down admin; ship likes.
 - **Tasks:**
-  - [ ] Confirm ADR-002 choice with the owner (default: password + Turnstile + D1 sessions)
-  - [ ] Schema + migration: `sessions`, `login_attempts`, `likes`
-  - [ ] Login, sessions (rotation, idle + absolute expiry), logout, revoke-all
-  - [ ] Login rate limit and lockout
-  - [ ] Replace the dev-only 404 guard in `src/middleware.ts` with the session guard; re-check the session in every admin page's POST handling and in `src/pages/admin/rebuild.ts`; CSRF origin checks
-  - [ ] Security headers and CSP (`frame-src https://www.youtube-nocookie.com` for video facades)
-  - [ ] Likes endpoint: Turnstile, salted voter hash, unique constraint, per-IP rate limit
-  - [ ] Like button island (progressive enhancement, `aria-pressed`, live region)
-  - [ ] Tests: authz matrix, expired/forged sessions, lockout, duplicate likes, rate limits, no raw IPs, no secrets in bundles
+  - [x] Confirm ADR-002 choice with the owner (generated password + Turnstile + D1 sessions)
+  - [x] Schema + migration: `sessions`, `login_attempts`, `likes`
+  - [x] Login, sessions (rotation, idle + absolute expiry), logout, revoke-all
+  - [x] Login rate limit and lockout
+  - [x] Replace the dev-only 404 guard in `src/middleware.ts` with the session guard; re-check the session in every admin page's POST handling and in `src/pages/admin/rebuild.ts`; CSRF origin checks
+  - [x] Security headers and CSP (`frame-src https://www.youtube-nocookie.com` for video facades)
+  - [x] Likes endpoint: Turnstile, salted voter hash, unique constraint, per-IP rate limit
+  - [x] Like button island (progressive enhancement, `aria-pressed`, live region)
+  - [x] Tests: authz matrix, expired/forged sessions, lockout, duplicate likes, rate limits, no raw IPs, no secrets in bundles
+- **Notes:**
+  - Guard: `requireAdmin` (`src/server/session.ts`) runs in the middleware and again at the top of every admin page and endpoint; a test fails if a new admin file lacks it.
+  - The middleware requires a matching `Origin` on every request that changes something. Astro's `checkOrigin` lets JSON and requests without an `Origin` through.
+  - Likes: 30 per hour per address. Because the hash changes daily, the same reader can like an article again the next day. Turnstile loads on the first click only; the live count costs one Worker request and one D1 row per article view.
+  - Admin pages aren't prerendered, so their images go through `/_image`, which is in `runWorkerFirst`; at runtime it serves the original file unresized.
+  - Tests use fixed public secrets (`tests/helpers/auth.ts`) and Cloudflare's Turnstile test keys, so E2E needs network access to `challenges.cloudflare.com`.
 - **Deliverables:** secured admin; working likes.
 - **Depends on:** Phase 6.
 - **Acceptance:** every admin route/endpoint returns 401/redirect without session; expired/forged sessions rejected; brute-force lockout works; duplicate like ignored; rate limit enforced; no raw IPs stored; secrets absent from the build output.
@@ -426,7 +439,8 @@ Items moved out of a finished phase appear unticked in the phase that now owns t
   - [ ] Create the remote D1 database; replace the placeholder `id` in `cloudflare.config.ts` (resets local data once)
   - [ ] Production build reads the remote D1 (`remote: true` on the binding, read-only use at build time)
   - [ ] Set `site.url` in `src/config/site.config.ts` (placeholder `https://naqsh.example` feeds canonical, RSS and sitemap URLs)
-  - [ ] Apply remote migrations; set secrets
+  - [ ] Apply remote migrations; set secrets (`npm run admin:password` for `ADMIN_PASSWORD_HASH` and `HASH_SECRET`, plus the ones in `cloudflare.config.ts`)
+  - [ ] Create the Turnstile widget; set `turnstileSiteKey` in `src/config/site.config.ts` and the `TURNSTILE_SECRET_KEY` secret. E2E and local dev use the test key, so give them a way to keep it
   - [ ] Connect the GitHub repo via Workers Builds; create the deploy hook
   - [ ] Production and preview environments (preview uses a separate D1 database)
   - [ ] Measure a media upload's CPU time on the deployed Worker (free plan: 10 ms CPU/request; hashing and base64 of a large image may exceed it). If it does, lower `MAX_UPLOAD_BYTES` or upload from local dev

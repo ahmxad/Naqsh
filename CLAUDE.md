@@ -51,8 +51,8 @@ Open decisions (owner to confirm, see PLAN.md §"Decisions needed"): admin auth 
 ├─ cloudflare.config.ts    # Worker name + bindings (D1, vars). No secrets. (The adapter ignores wrangler.toml.)
 ├─ drizzle.config.ts       # drizzle-kit: schema.ts → migrations/
 ├─ migrations/             # generated SQL migrations (committed; never hand-edited after apply)
-├─ scripts/                # node-only tooling (d1-local.ts: local migrate/seed/reset)
-├─ public/                 # static files served as-is (favicons, robots.txt, fonts)
+├─ scripts/                # node-only tooling (d1-local.ts: local migrate/seed/reset; admin-password.ts)
+├─ public/                 # static files served as-is (`_headers`: security headers for static pages)
 ├─ src/
 │  ├─ config/              # SINGLE SOURCE OF TRUTH for non-visual config
 │  │  ├─ site.config.ts    # site name, tagline, copy, social links, default meta
@@ -152,15 +152,16 @@ Accessibility (WCAG 2.2 AA):
 ## 8. Security requirements
 
 - **Public/admin separation**: public pages are prerendered from *published* rows only; drafts never reach the static build or any public endpoint.
-- Every `/admin/*` page and every mutating `/api/*` endpoint checks the admin session **server-side** in middleware *and* in the handler (defence in depth).
+- Every `/admin/*` page and every mutating `/api/*` endpoint checks the admin session **server-side** in middleware *and* in the handler (defence in depth): start each with `const denied = await requireAdmin(db, request); if (denied) return denied;`. The like endpoint is the one public exception.
 - No public registration. Exactly one admin identity.
 - Secrets (password hash/pepper, session signing key, Turnstile secret, any API token) live only in Cloudflare secrets / `.dev.vars` (git-ignored). Never in `cloudflare.config.ts`, client code, or commits.
 - Sessions: random 256-bit IDs, stored hashed in D1, `HttpOnly; Secure; SameSite=Strict` cookies, absolute + idle expiry, rotation on login, server-side revocation on logout.
-- CSRF: `SameSite=Strict` plus Origin check on every mutating request.
+- CSRF: `SameSite=Strict` plus Origin check on every mutating request (`src/middleware.ts`).
+- The admin password is generated (`npm run admin:password`), never chosen: its hash is fast because of the 10 ms CPU limit (ADR-002).
 - Validate all input with Zod at the server boundary. Use parameterized queries only (Drizzle).
 - Rich text/HTML from the editor is sanitized on save with an allowlist; YouTube embeds are rebuilt from a validated video ID (`youtube-nocookie.com`), never stored as raw iframe HTML.
 - Security headers via middleware: strict CSP, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `frame-ancestors 'none'`.
-- Likes: anonymous, deduplicated by a salted hash (never raw IPs), Turnstile-verified, rate-limited.
+- Likes: anonymous, deduplicated by a keyed daily hash (never raw IPs), Turnstile-verified, rate-limited.
 - Document every security assumption in `PLAN.md` → "Security model".
 
 ## 9. Git conventions

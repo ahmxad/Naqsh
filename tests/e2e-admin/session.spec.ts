@@ -2,9 +2,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { adminRoutes } from '../../src/config/routes';
-import { TEST_PASSWORD } from '../helpers/auth';
+import { stubTurnstile, TEST_PASSWORD } from '../helpers/auth';
 
 test.use({ storageState: { cookies: [], origins: [] } });
+
+test.beforeEach(({ page }) => stubTurnstile(page));
 
 async function submit(page: Page, password: string) {
   await page.goto(adminRoutes.login());
@@ -29,7 +31,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test(`the sign-in page has no WCAG 2.2 AA axe violations (${colorScheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
     await page.goto(adminRoutes.login());
-    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).exclude('astro-dev-toolbar').exclude('.cf-turnstile').analyze();
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).exclude('astro-dev-toolbar').analyze();
     expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
   });
 }

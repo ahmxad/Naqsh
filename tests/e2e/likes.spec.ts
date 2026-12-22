@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { routes } from '../../src/config/routes';
 import { copy } from '../../src/config/site.config';
-import { DUMMY_TOKEN } from '../helpers/auth';
+import { DUMMY_TOKEN, stubTurnstile } from '../helpers/auth';
 
 const ARTICLE = 'house-of-wisdom-in-abbasid-baghdad';
 const count = async (page: Page) => ((await (await page.request.get(routes.likes(ARTICLE))).json()) as { count: number }).count;
@@ -16,9 +16,9 @@ test.beforeEach(async ({ page }) => {
 
 test('likes once from the keyboard, says so, and remembers it', async ({ page }) => {
   const thirdParty: string[] = [];
-  await page.route('https://challenges.cloudflare.com/**', (route) => {
-    thirdParty.push(route.request().url());
-    return route.fulfill({ contentType: 'text/javascript', body: `window.turnstile = { render: (el, o) => { setTimeout(() => o.callback('${DUMMY_TOKEN}')); return '1'; }, remove() {} };` });
+  await stubTurnstile(page);
+  page.on('request', (request) => {
+    if (new URL(request.url()).hostname !== '127.0.0.1') thirdParty.push(request.url());
   });
   await page.goto(routes.article(ARTICLE));
   const button = page.getByRole('button', { name: copy.like });

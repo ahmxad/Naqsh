@@ -1,9 +1,10 @@
 // Signs in through the form once; the admin project reuses the session.
 import { expect, test } from '@playwright/test';
 import { adminRoutes } from '../../src/config/routes';
-import { ADMIN_STATE, TEST_PASSWORD } from '../helpers/auth';
+import { ADMIN_STATE, stubTurnstile, TEST_PASSWORD } from '../helpers/auth';
 
 test('sign in', async ({ page }) => {
+  await stubTurnstile(page);
   await page.goto(adminRoutes.sources());
   await expect(page).toHaveURL(adminRoutes.login());
   await expect(page.locator('[name="cf-turnstile-response"]')).toHaveValue(/.+/);

@@ -13,6 +13,7 @@ export const routes = {
   rss: () => '/rss.xml',
   sitemap: () => '/sitemap.xml',
   robots: () => '/robots.txt',
+  favicon: () => '/favicon.svg',
   /** Dev-only token reference page (injected in astro.config.mjs, never built for production). */
   styleGuide: () => '/styleguide',
 } as const;

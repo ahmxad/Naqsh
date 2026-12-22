@@ -19,7 +19,7 @@ describe('routes', () => {
   const samples: { [K in keyof typeof routes]: Parameters<(typeof routes)[K]> } = {
     home: [], articles: [], article: ['ابن-خلدون'], categories: [], category: [['history', 'islamic-world']],
     likes: ['x'],
-    rss: [], sitemap: [], robots: [], styleGuide: [],
+    rss: [], sitemap: [], robots: [], favicon: [], styleGuide: [],
   };
   const build = (name: keyof typeof routes) => (routes[name] as (...a: unknown[]) => string)(...samples[name]);
 

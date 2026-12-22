@@ -46,6 +46,7 @@ const canonical = absoluteUrl(Astro.url.pathname, site.url);
     <meta property="og:locale" content={contentLang} />
     {publishedTime && <meta property="article:published_time" content={publishedTime.toISOString()} />}
     {modifiedTime && <meta property="article:modified_time" content={modifiedTime.toISOString()} />}
+    <link rel="icon" href={routes.favicon()} type="image/svg+xml" />
     <meta name="twitter:card" content="summary" />
     <meta name="color-scheme" content={theme === 'auto' ? 'light dark' : theme} />
     <!-- Preload the upright text face: where the metric-matched fallback (Georgia) is missing, e.g. Linux and

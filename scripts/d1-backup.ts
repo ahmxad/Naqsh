@@ -15,8 +15,8 @@ const args = process.argv.slice(2);
 const remote = args.includes('--remote');
 const [task, file] = args.filter((arg) => arg !== '--remote');
 
-/** Run SQL through wrangler, which (unlike `cf d1`) works on local and remote databases alike. Returns its JSON output. */
-function execute(...sql: string[]): { results: Record<string, never>[] }[] {
+/** Run SQL through wrangler, which (unlike `cf d1`) works on local and remote databases alike. Returns its output. */
+function execute(...sql: string[]): string {
   const { worker } = config({ isPreview: false, mode: undefined });
   const { name, id } = worker.env.DB;
   // Wrangler doesn't read cloudflare.config.ts, so it gets the same binding in its own format.
@@ -25,12 +25,11 @@ function execute(...sql: string[]): { results: Record<string, never>[] }[] {
     const wranglerConfig = join(dir, 'wrangler.json');
     writeFileSync(wranglerConfig, JSON.stringify({ name: worker.name, compatibility_date: worker.compatibilityDate, d1_databases: [{ binding: 'DB', database_name: name, database_id: id }] }));
     const target = remote ? ['--remote'] : ['--local', '--persist-to', resolve(process.env.NAQSH_D1_STATE ?? '.cloudflare/state')];
-    const output = execFileSync('npx', ['wrangler', 'd1', 'execute', name!, ...target, '--config', wranglerConfig, '--yes', '--json', ...sql], {
+    return execFileSync('npx', ['wrangler', 'd1', 'execute', name!, ...target, '--config', wranglerConfig, '--yes', '--json', ...sql], {
       encoding: 'utf8',
       maxBuffer: 1024 ** 3,
       stdio: ['ignore', 'pipe', 'inherit'],
     });
-    return JSON.parse(output);
   } finally {
     rmSync(dir, { recursive: true });
   }
@@ -38,7 +37,9 @@ function execute(...sql: string[]): { results: Record<string, never>[] }[] {
 
 if (task === 'backup') {
   // One command, so every table is read together. shortcut: D1 returns at most 50 MB per query; page through posts before then.
-  const answers = execute('--command', backupTables.map((table) => `SELECT * FROM ${table} ORDER BY rowid`).join('; '));
+  const answers: { results: Record<string, never>[] }[] = JSON.parse(
+    execute('--command', backupTables.map((table) => `SELECT * FROM ${table} ORDER BY rowid`).join('; ')),
+  );
   if (answers.length !== backupTables.length) throw new Error(`Expected ${backupTables.length} tables, got ${answers.length}`);
   const tables = Object.fromEntries(backupTables.map((table, i) => [table, answers[i].results]));
   const path = file ?? `backups/naqsh-${remote ? 'remote' : 'local'}-${new Date().toISOString().replaceAll(':', '-')}.sql`;
@@ -47,7 +48,7 @@ if (task === 'backup') {
   writeFileSync(path, `${restoreStatements(tables).join('\n')}\n`, { flag: 'wx' });
   console.log(`${path}: ${backupTables.map((table) => `${tables[table].length} ${table}`).join(', ')}`);
 } else if (task === 'restore' && file) {
-  execute('--file', resolve(file));
+  execute('--file', resolve(file)); // not JSON on --remote: upload progress comes first
   console.log(`Restored ${file}`);
 } else {
   console.error('Usage: d1-backup.ts backup [file] | restore <file> [--remote]');

@@ -1,6 +1,20 @@
 # Operations
 
-Production is set up in Phase 9; commands marked *(production)* need `npx wrangler login` and the real database id in `cloudflare.config.ts`.
+Live site: <https://naqsh.ahmxad.workers.dev>. Commands marked *(production)* need a sign-in: `npx wrangler login` for backups, `npx cf auth login` for everything else.
+
+## Deploy
+
+```sh
+npm run deploy                                      # (production) build from the remote database and publish
+npm run deploy:preview -- --preview-name staging    # build from naqsh-preview → https://staging-naqsh.ahmxad.workers.dev
+npm run test:smoke                                  # read-only checks against the live site
+```
+
+- Always use these scripts, never plain `cf deploy`: they set `NAQSH_DEPLOY=1`, which makes the build read the remote database and use the real Turnstile widget. Without it you would publish your local data.
+- Previews have their own database (development seed) and no secrets, so sign-in and likes are closed there. They send `noindex`.
+- **Migrations are applied by hand, before the deploy that needs them** (back up first): `npx cf d1 migrations apply <database id>`, ids in `cloudflare.config.ts`, preview database first. A forgotten migration makes the build fail and leaves the old site up.
+- Secrets: dashboard → naqsh → Settings → Variables and secrets (the CLI takes the value as an argument, which ends up in your shell history). Every secret in `cloudflare.config.ts` must exist, or the deploy is refused; an empty value counts as "not configured".
+- Bad deploy: Cloudflare dashboard → naqsh → Deployments → Roll back. This doesn't touch the database.
 
 ## Backups
 
@@ -31,7 +45,7 @@ npm run db:migrate:local && npm run db:restore -- backups/<file>.sql
 npm run db:restore -- backups/<file>.sql --remote   # (production) after applying the migrations there
 ```
 
-On a database that already has content the restore fails and changes nothing. Afterwards run `npm run db:backup` again and compare the two files: they should be identical. `tests/integration/backup.test.ts` does exactly this on every push. To try it without touching your own local data, set `NAQSH_D1_STATE` to a temporary folder for all of the commands.
+On a database that already has content the restore fails and changes nothing. Afterwards run `npm run db:backup` again and compare the two files: they should be identical. `tests/integration/backup.test.ts` does exactly this on every push, and it was tried against a remote database on 2026-12-22. To try it without touching your own local data, set `NAQSH_D1_STATE` to a temporary folder for all of the commands.
 
 Then press "Rebuild site" so the public pages match the database.
 

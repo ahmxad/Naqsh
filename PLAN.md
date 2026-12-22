@@ -344,7 +344,7 @@ Items moved out of a finished phase appear unticked in the phase that now owns t
   - [x] Tests: axe on every template, internal link integrity, SEO/metadata, E2E reader journeys, Lighthouse budgets
   - [x] Nightly/label-triggered workflow: Firefox + WebKit + mobile viewports, visual regression
 - **Notes:**
-  - Build-time data: prerendering runs in workerd with the Worker's bindings, so pages read the *local* D1 (`.cloudflare/state`). `npm run build:seed` (verify, CI) builds from a throwaway seeded copy in `.cloudflare/seed-state` via `NAQSH_D1_STATE`, so tests never touch dev data. Production builds read the remote D1 with `remote: true` on the binding (Phase 9).
+  - Build-time data: prerendering runs in workerd with the Worker's bindings, so pages read the *local* D1 (`.cloudflare/state`). `npm run build:seed` (verify, CI) builds from a throwaway seeded copy in `.cloudflare/seed-state` via `NAQSH_D1_STATE`, so tests never touch dev data. Production builds read the remote D1 (`npm run deploy` sets `dev: { remote: true }` on the binding).
   - Markdown: `marked` 18.4.2 (MIT, zero deps, pure JS — Astro 7's bundled Markdown is a native binary that can't run in workerd). Build-time only; 0 KB on public pages. Raw HTML is escaped and unsafe URLs dropped, so bodies need no separate HTML sanitizer.
   - Body syntax: `[^key]` note references; `> [!fact]` / `> [!interpretation]` blocks (labelled, not colour-only); a YouTube URL alone on a line becomes a click-to-load `youtube-nocookie.com` facade (a plain link without JS).
   - `posts.lang` (`en`|`ar`) drives `lang`/`dir` on article content; site chrome stays English. Migration `0003` was hand-rewritten from a table rebuild that would have cascade-deleted notes and relations on D1 (rule added to CLAUDE.md).
@@ -441,17 +441,18 @@ Items moved out of a finished phase appear unticked in the phase that now owns t
 - [ ] **Phase 9 complete**
 - **Objectives:** live site at `*.workers.dev` (custom domain optional, only if free/owned).
 - **Tasks:**
-  - [ ] Owner: Cloudflare login (`cf`/`wrangler`), no card added
-  - [ ] Create the remote D1 database; replace the placeholder `id` in `cloudflare.config.ts` (resets local data once)
-  - [ ] Production build reads the remote D1 (`remote: true` on the binding, read-only use at build time)
-  - [ ] Set `site.url` in `src/config/site.config.ts` (placeholder `https://naqsh.example` feeds canonical, RSS and sitemap URLs)
-  - [ ] Apply remote migrations; set secrets (`npm run admin:password` for `ADMIN_PASSWORD_HASH` and `HASH_SECRET`, plus the ones in `cloudflare.config.ts`)
-  - [ ] Create the Turnstile widget; set `turnstileSiteKey` in `src/config/site.config.ts` and the `TURNSTILE_SECRET_KEY` secret. E2E and local dev use the test key, so give them a way to keep it
+  - [x] Owner: Cloudflare login (`cf`/`wrangler`), no card added
+  - [x] Create the remote D1 database; replace the placeholder `id` in `cloudflare.config.ts` (resets local data once)
+  - [x] Production build reads the remote D1 (`dev: { remote: true }` on the binding, set by `npm run deploy`; read-only use at build time)
+  - [x] Set `site.url` in `src/config/site.config.ts` (placeholder `https://naqsh.example` feeds canonical, RSS and sitemap URLs)
+  - [x] Apply remote migrations; set `ADMIN_PASSWORD_HASH`, `HASH_SECRET` and `TURNSTILE_SECRET_KEY`
+  - [ ] Set `DEPLOY_HOOK_URL` and `GITHUB_MEDIA_TOKEN` (empty for now, so rebuilds and uploads answer "not configured")
+  - [x] Create the Turnstile widget; the site key is a binding in `cloudflare.config.ts`, and only production deploys use the real one
   - [ ] Connect the GitHub repo via Workers Builds; create the deploy hook
-  - [ ] Production and preview environments (preview uses a separate D1 database)
+  - [x] Production and preview environments (preview uses a separate D1 database)
   - [ ] Measure a media upload's CPU time on the deployed Worker (free plan: 10 ms CPU/request; hashing and base64 of a large image may exceed it). If it does, lower `MAX_UPLOAD_BYTES` or upload from local dev
-  - [ ] Post-deploy smoke test workflow (no secrets)
-  - [ ] Try `npm run db:backup -- --remote` and a restore into a second remote database; complete the runbook in `docs/operations.md`
+  - [x] Post-deploy smoke test workflow (no secrets)
+  - [x] Try `npm run db:backup -- --remote` and a restore into a second remote database; complete the runbook in `docs/operations.md`
   - [ ] Check usage dashboards after 48 h
 - **Deliverables:** production deployment; runbook.
 - **Depends on:** Phase 8.

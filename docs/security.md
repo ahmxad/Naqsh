@@ -44,6 +44,7 @@ Accepted:
 
 - **Three moderate `css-what` advisories** (through `astro` → `svgo` 4.1.0, the latest, which pins `css-what` 7; the fix is in 8.1.0). Not reachable: svgo only optimizes SVG files imported at build time, there are none, and uploads refuse SVG. Dependabot will offer the update.
 - **One moderate `esbuild` advisory** (through `drizzle-kit`): affects esbuild's development server, which drizzle-kit doesn't start. Development only.
+- **CodeQL's "insufficient password hash"** alert on `tests/helpers/auth.ts`: a public test password, hashed the way ADR-002 chose for a generated one.
 - **No second factor** for the admin. The password is 256 random bits, so guessing isn't realistic; losing it is. Passkeys can be added later (ADR-002).
 - **Someone can use up the free daily quota** by sending many requests to `/api/likes/` or `/admin/login/`. Those two stop until 00:00 UTC; the static site keeps working and nothing is billed.
 - `HASH_SECRET` plus a database copy would let someone test guessed IP addresses against likes. Backups contain those hashes but never the secret; keep the two apart.

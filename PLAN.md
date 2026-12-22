@@ -1,6 +1,6 @@
 # PLAN.md — Naqsh Implementation Plan
 
-Status: **Phases 1–7 done. Next: Phase 8 — Testing, Security & Optimization** (start only after the owner says go).
+Status: **Phases 1–8 done. Next: Phase 9 — Deployment to Cloudflare Workers** (start only after the owner says go).
 
 ## Progress
 
@@ -12,8 +12,8 @@ Status: **Phases 1–7 done. Next: Phase 8 — Testing, Security & Optimization*
 - [x] Phase 5 — Public blog UI & accessibility
 - [x] Phase 6 — Admin dashboard
 - [x] Phase 7 — Admin authentication & anonymous likes
-- [ ] Phase 8 — Testing, security & optimization ← **next**
-- [ ] Phase 9 — Deployment to Cloudflare Workers
+- [x] Phase 8 — Testing, security & optimization
+- [ ] Phase 9 — Deployment to Cloudflare Workers ← **next**
 
 Per-task checklists are under each phase in [Phases](#phases).
 Conventions and rules: see [`CLAUDE.md`](./CLAUDE.md).
@@ -40,7 +40,7 @@ Free-tier facts below were checked against official docs on **2026-12-21**. Re-c
             "Publish" in admin ── Workers Builds deploy hook ── rebuild static site
 ```
 
-Key idea: **public pages are prerendered static HTML** (served free and without request caps from the CDN). Only the like endpoint and the admin dashboard run as Functions, which keeps us far under the Workers free quota (100,000 requests/day) and D1 read quota. Publishing triggers a rebuild via a Pages deploy hook (500 builds/month on Free is ample for a one-person blog; changes are batched if needed).
+Key idea: **public pages are prerendered static HTML** (served free and without request caps from the CDN). Only the like endpoint and the admin dashboard run as Functions, which keeps us far under the Workers free quota (100,000 requests/day) and D1 read quota. Publishing triggers a rebuild via a Workers Builds deploy hook (3,000 build minutes/month on Free; changes are batched if needed).
 
 ---
 
@@ -415,17 +415,23 @@ Items moved out of a finished phase appear unticked in the phase that now owns t
 - **Commits:** `feat(auth): add admin login and sessions`, `feat(auth): guard admin routes in middleware`, `feat(security): add csp and security headers`, `feat(likes): add anonymous like endpoint with turnstile`, `feat(likes): add accessible like button`.
 
 ### Phase 8 — Testing, Security & Optimization
-- [ ] **Phase 8 complete**
+- [x] **Phase 8 complete** (2026-12-22)
 - **Objectives:** harden before launch.
 - **Tasks:**
-  - [ ] Full E2E suite + axe across reader and admin journeys
-  - [ ] Security review: authz matrix, input validation, CSP, sanitizer, dependency audit (recheck the 5 moderate `svgo` advisories)
-  - [ ] CodeQL + dependency review workflows
-  - [ ] Performance pass: fonts, images, critical CSS, JS budget, Lighthouse
-  - [ ] D1 query and index review; free-tier usage estimate
-  - [ ] Backup/export script and a tested restore into a fresh DB
-  - [ ] `docs/security.md` and `docs/operations.md`
-  - [ ] Regenerate visual baselines once for all UI changes since Phase 6 (Full tests workflow, `update-snapshots`), review and commit them; fix the double period after authors ending in "." in `SourceCitation` first
+  - [x] Full E2E suite + axe across reader and admin journeys
+  - [x] Security review: authz matrix, input validation, CSP, sanitizer, dependency audit (recheck the 5 moderate `svgo` advisories)
+  - [x] CodeQL + dependency review workflows
+  - [x] Performance pass: fonts, images, critical CSS, JS budget, Lighthouse
+  - [x] D1 query and index review; free-tier usage estimate
+  - [x] Backup/export script and a tested restore into a fresh DB
+  - [x] `docs/security.md` and `docs/operations.md`
+  - [x] Regenerate visual baselines once for all UI changes since Phase 6 (Full tests workflow, `update-snapshots`), review and commit them; fix the double period after authors ending in "." in `SourceCitation` first
+- **Notes:**
+  - Security review, accepted risks and the control → test table: `docs/security.md`. The `svgo` advisories are now three in `css-what`, without a fix svgo accepts, and unreachable here (no SVG is ever optimized).
+  - Backups: `npm run db:backup` / `db:restore` write our own SQL (`src/db/backup.ts`), because a `wrangler d1 export` file can't be restored here: it fills `notes` before `sources` exists, and an article over 100 KB exceeds D1's statement limit. The round trip runs in `tests/integration/backup.test.ts`. The `--remote` path can only be tried in Phase 9.
+  - Performance needed no changes: Lighthouse 100 for performance and accessibility on all six pages, worst LCP 1.1 s, worst CLS 0.002. The missing favicon was the only deduction and now exists (`public/favicon.svg`).
+  - New admin E2E tests found two bugs, both fixed: images failed in `astro dev` because the middleware changed read-only headers, and actions in admin tables were under 24 px.
+  - Dependency review runs on pull requests and needs the repository's dependency graph, which the owner has to turn on (Settings → Advanced Security).
 - **Deliverables:** `npm run verify` and all CI workflows green; security and operations docs.
 - **Depends on:** Phases 1–7.
 - **Acceptance:** all budgets met; zero axe violations; `npm audit` no high/critical; restore-from-export tested.
@@ -445,7 +451,7 @@ Items moved out of a finished phase appear unticked in the phase that now owns t
   - [ ] Production and preview environments (preview uses a separate D1 database)
   - [ ] Measure a media upload's CPU time on the deployed Worker (free plan: 10 ms CPU/request; hashing and base64 of a large image may exceed it). If it does, lower `MAX_UPLOAD_BYTES` or upload from local dev
   - [ ] Post-deploy smoke test workflow (no secrets)
-  - [ ] Runbook in `docs/operations.md`, including Time Travel restore
+  - [ ] Try `npm run db:backup -- --remote` and a restore into a second remote database; complete the runbook in `docs/operations.md`
   - [ ] Check usage dashboards after 48 h
 - **Deliverables:** production deployment; runbook.
 - **Depends on:** Phase 8.

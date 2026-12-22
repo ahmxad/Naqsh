@@ -138,9 +138,9 @@ test.describe('without JavaScript', () => {
   });
 });
 
-test('keyboard walkthrough: every link on an article is reachable and visibly focused', async ({ page }) => {
+test('keyboard walkthrough: every link and button on an article is reachable and visibly focused', async ({ page }) => {
   await page.goto(WISDOM);
-  const total = await page.locator('a[href]').count();
+  const total = await page.locator('a[href], main button').count();
   const seen = new Set<string>();
   for (let i = 0; i < total + 5; i++) {
     await page.keyboard.press('Tab');

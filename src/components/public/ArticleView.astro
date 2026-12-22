@@ -47,6 +47,7 @@ const body = renderBody(post.body, {
     </header>
     {cover && post.coverStyle === 'inset' && <ArticleCover media={cover} coverStyle="inset" />}
     <ArticleBody html={body.html} lang={post.lang} dir={dir} />
+    <slot name="after-body" />
     <ArticleNotes notes={numbered} refIds={body.refIds} notesHeadingId={notesHeadingId} lang={post.lang} dir={dir} />
   </article>
   <ConnectionsPanel groups={groupConnections(connections)} />

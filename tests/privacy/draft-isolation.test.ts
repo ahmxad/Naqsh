@@ -18,6 +18,11 @@ afterAll(() => dispose());
 const probes: Record<keyof typeof publicQueries, () => Promise<unknown>> = {
   listPublishedPosts: () => publicQueries.listPublishedPosts(db, { limit: 1000 }),
   getPublishedPost: () => publicQueries.getPublishedPost(db, 'canary-draft-do-not-publish'),
+  // Null for a draft: not even its existence is confirmed.
+  getPublishedLikeCount: async () => {
+    const count = await publicQueries.getPublishedLikeCount(db, 'canary-draft-do-not-publish');
+    return count === null ? null : 'CANARY';
+  },
   listCategories: () => publicQueries.listCategories(db),
   listPublishedPostsInCategory: async () => [
     await publicQueries.listPublishedPostsInCategory(db, 5, { limit: 1000 }),

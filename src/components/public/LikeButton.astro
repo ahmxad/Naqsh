@@ -1,0 +1,141 @@
+---
+import { routes } from '../../config/routes';
+import { copy, site } from '../../config/site.config';
+
+interface Props {
+  slug: string;
+  /** Count at build time; the script replaces it with the live one. */
+  count: number;
+}
+
+const { slug, count } = Astro.props;
+---
+<div class="like" data-like={routes.likes(slug)} data-sitekey={site.turnstileSiteKey}>
+  <button type="button" aria-pressed="false"><span aria-hidden="true">♥</span> {copy.like}</button>
+  <span data-count>{copy.likeCount(count)}</span>
+  <div data-challenge></div>
+  <p role="status"></p>
+</div>
+
+<script>
+  import { copy } from '../../config/site.config';
+
+  interface Turnstile {
+    render(el: HTMLElement, options: Record<string, unknown>): string;
+    remove(id: string): void;
+  }
+
+  // Loaded on the first click only, so reading an article never contacts a third party.
+  const loadTurnstile = () =>
+    new Promise<Turnstile>((resolve, reject) => {
+      const loaded = (window as { turnstile?: Turnstile }).turnstile;
+      if (loaded) return resolve(loaded);
+      const script = document.createElement('script');
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      script.onload = () => resolve((window as unknown as { turnstile: Turnstile }).turnstile);
+      script.onerror = () => reject(new Error('Turnstile did not load'));
+      document.head.appendChild(script);
+    });
+
+  /** Runs the check (shown only if Cloudflare wants an interaction) and returns its single-use token. */
+  const challenge = (turnstile: Turnstile, el: HTMLElement, sitekey: string) =>
+    new Promise<string>((resolve, reject) => {
+      const id = turnstile.render(el, {
+        sitekey,
+        appearance: 'interaction-only',
+        callback: (token: string) => {
+          turnstile.remove(id);
+          resolve(token);
+        },
+        'error-callback': (code: string) => {
+          turnstile.remove(id);
+          reject(new Error(`Turnstile error ${code}`));
+          return true;
+        },
+      });
+    });
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-like]')) {
+    const url = root.dataset.like!;
+    const button = root.querySelector('button')!;
+    const status = root.querySelector('[role=status]')!;
+    const showCount = ({ count }: { count: number }) => (root.querySelector('[data-count]')!.textContent = copy.likeCount(count));
+    const pressed = () => {
+      button.setAttribute('aria-pressed', 'true');
+      button.setAttribute('aria-disabled', 'true');
+    };
+
+    // Remembering the like is a convenience: storage can be blocked, and the server ignores repeats anyway.
+    try {
+      if (localStorage.getItem(url)) pressed();
+    } catch {}
+    root.dataset.ready = '';
+    fetch(url)
+      .then(async (response) => response.ok && showCount(await response.json()))
+      .catch(() => {}); // Offline: the count from the build stays.
+
+    let busy = false;
+    button.addEventListener('click', async () => {
+      if (busy || button.getAttribute('aria-pressed') === 'true') return;
+      busy = true;
+      status.textContent = copy.likeChecking;
+      try {
+        const token = await challenge(await loadTurnstile(), root.querySelector('[data-challenge]')!, root.dataset.sitekey!);
+        const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) });
+        if (!response.ok) throw new Error(`Like refused (${response.status})`);
+        showCount(await response.json());
+        pressed();
+        status.textContent = copy.likeThanks;
+        try {
+          localStorage.setItem(url, '1');
+        } catch {}
+      } catch (error) {
+        console.error(error);
+        status.textContent = copy.likeFailed;
+      } finally {
+        busy = false;
+      }
+    });
+  }
+</script>
+
+<style>
+  .like {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    max-width: var(--measure);
+    margin-block: var(--space-6);
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+  }
+  button {
+    padding: var(--space-2) var(--space-4);
+    border: var(--border-width) solid var(--color-accent);
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--color-accent);
+    font: inherit;
+    font-weight: var(--weight-semibold);
+    cursor: pointer;
+    transition: background var(--duration-fast) var(--easing-standard);
+  }
+  button:hover {
+    background: var(--color-surface);
+    color: var(--color-accent-hover);
+  }
+  button[aria-pressed='true'] {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    cursor: default;
+  }
+  /* Without JavaScript the button can't work, so only the count shows; hidden rather than removed to avoid a layout shift. */
+  .like:not([data-ready]) button {
+    visibility: hidden;
+  }
+  p {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+</style>

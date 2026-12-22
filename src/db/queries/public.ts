@@ -62,6 +62,12 @@ export async function getPublishedPost(db: Db, slug: string) {
   return { post, notes: postNotes, categories: postCats, cover: cover[0] ?? null };
 }
 
+/** A published post's like count, or null if there is no such published post. */
+export async function getPublishedLikeCount(db: Db, slug: string): Promise<number | null> {
+  const [row] = await db.select({ count: posts.likeCount }).from(posts).where(and(isPublished, eq(posts.slug, slug)));
+  return row?.count ?? null;
+}
+
 /** The whole taxonomy as flat rows; build trees and breadcrumbs with src/domain/category-tree. */
 export function listCategories(db: Db) {
   return db.select(categoryFields).from(categories);

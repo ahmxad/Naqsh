@@ -32,6 +32,7 @@ const filedUnder = found.categories.map((c) => ({ name: c.name, href: routes.cat
   contentLang={post.lang}
   accent={post.accent}
   theme={post.theme}
+  bleed
 >
   <ArticleView post={post} notes={found.notes} filedUnder={filedUnder} connections={connections} cover={found.cover}>
     <LikeButton slot="after-body" slug={post.slug} count={post.likeCount} />

@@ -1,0 +1,49 @@
+---
+// An article's picture on a card: its cover, or a tiled panel when it has none.
+import { Picture } from 'astro:assets';
+import { loadMediaImage } from '../../server/media-files';
+
+interface Props {
+  post: { id: number; coverPath: string | null };
+  sizes: string;
+}
+
+const { post, sizes } = Astro.props;
+const image = post.coverPath ? await loadMediaImage(post.coverPath) : null;
+const grounds = ['tile', 'lapis', 'brick'] as const;
+---
+<!-- Decorative: the card's title names the article. -->
+<div class="art" data-ground={image ? undefined : grounds[post.id % grounds.length]}>
+  {image && <Picture src={image} alt="" widths={[400, 800, 1200].filter((w) => w <= image.width)} sizes={sizes} formats={['avif', 'webp']} />}
+</div>
+
+<style>
+  .art {
+    position: relative;
+    overflow: hidden;
+  }
+  .art :global(img) {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    transition: scale var(--duration-slow) var(--easing-standard);
+  }
+  [data-ground]::before,
+  [data-ground]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--gold);
+    mask: var(--pattern) center / var(--pattern-size);
+    opacity: 0.35;
+  }
+  /* A niche in the tiled wall. */
+  [data-ground]::after {
+    inset: var(--space-5) 28% 0;
+    background: var(--ground-night);
+    mask: none;
+    clip-path: var(--arch);
+    opacity: 0.55;
+  }
+</style>

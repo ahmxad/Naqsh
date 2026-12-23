@@ -8,6 +8,8 @@ export const routes = {
   categories: () => '/categories/',
   /** A category by its slug path from the root, e.g. ['history', 'islamic-world']. */
   category: (slugPath: readonly string[]) => `/categories/${slugPath.map(segment).join('/')}/`,
+  connections: () => '/connections/',
+  credits: () => '/credits/',
   /** Like count (GET) and like (POST) of a published article. */
   likes: (slug: string) => `/api/likes/${segment(slug)}/`,
   rss: () => '/rss.xml',
@@ -22,7 +24,9 @@ export const routes = {
 export const adminRoutes = {
   login: () => '/admin/login/',
   logout: () => '/admin/logout/',
-  posts: () => '/admin/',
+  overview: () => '/admin/',
+  posts: () => '/admin/posts/',
+  connections: () => '/admin/connections/',
   newPost: () => '/admin/posts/new/',
   post: (id: number) => `/admin/posts/${id}/`,
   postNotes: (id: number) => `/admin/posts/${id}/notes/`,

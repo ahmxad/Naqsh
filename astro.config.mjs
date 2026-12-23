@@ -58,6 +58,18 @@ export default defineConfig({
       fallbacks: ['Georgia', 'serif'],
     },
     {
+      // Display face for headings.
+      provider: localFonts,
+      name: 'Marcellus',
+      cssVariable: '--font-marcellus',
+      options: { package: '@fontsource/marcellus' },
+      weights: [400],
+      styles: ['normal'],
+      subsets: ['latin', 'latin-ext'],
+      // No fallbacks: tokens.css continues with Source Serif, which has its own metric-matched ones.
+      fallbacks: [],
+    },
+    {
       provider: localFonts,
       name: 'Noto Naskh Arabic Variable',
       cssVariable: '--font-naskh',

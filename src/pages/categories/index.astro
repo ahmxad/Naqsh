@@ -1,26 +1,41 @@
 ---
 import { env } from 'cloudflare:workers';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import Doors from '../../components/public/Doors.astro';
+import PageHead from '../../components/public/PageHead.astro';
 import CategoryTree from '../../components/public/CategoryTree.astro';
 import { copy } from '../../config/site.config';
+import { places } from '../../config/places';
+import { routes } from '../../config/routes';
 import { createDb } from '../../db/client';
-import { listCategories } from '../../db/queries/public';
-import { buildTree } from '../../domain/category-tree';
+import { listCategories, listPublishedGraph } from '../../db/queries/public';
+import { buildTree, categoryDoors } from '../../domain/category-tree';
 
-const tree = buildTree(await listCategories(createDb(env.DB)));
+const db = createDb(env.DB);
+const [categories, { filed }] = await Promise.all([listCategories(db), listPublishedGraph(db)]);
+const doors = categoryDoors(categories, null, filed).map((d) => ({ ...d, href: routes.category([d.slug]) }));
 ---
-<BaseLayout title={copy.categories}>
-  <h1>{copy.categories}</h1>
-  <p class="intro">{copy.categoriesIntro}</p>
-  <CategoryTree nodes={tree} />
+<BaseLayout title={copy.categories} bleed>
+  <PageHead title={copy.categories} intro={copy.categoriesIntro} place={places.isfahanBazaar} ground="brick" />
+  <div class="wrap room parts">
+    <Doors items={doors} />
+    <CategoryTree nodes={buildTree(categories)} />
+  </div>
 </BaseLayout>
 
 <style>
-  .intro {
-    max-width: var(--measure);
-    color: var(--color-text-muted);
+  .parts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    gap: var(--space-7);
   }
-  .intro + :global(.tree) {
-    padding-inline-start: 0;
+  .parts > :global(.doors) {
+    flex: 2 1 var(--content-min);
+  }
+  .parts > :global(.tree) {
+    flex: 1 1 var(--card-min);
+    padding: var(--space-5);
+    background: var(--color-surface);
   }
 </style>

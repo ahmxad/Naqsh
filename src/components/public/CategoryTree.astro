@@ -36,8 +36,12 @@ const { nodes, parentPath = [] } = Astro.props;
 <style>
   .tree {
     margin: 0;
-    padding-inline-start: var(--space-5);
+    padding-inline-start: var(--space-4);
     list-style: none;
+  }
+  .tree .tree {
+    margin-inline-start: var(--space-1);
+    border-inline-start: var(--border-width) solid var(--color-border);
   }
   li {
     margin-block: var(--space-2);

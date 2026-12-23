@@ -1,32 +1,19 @@
 ---
 import { env } from 'cloudflare:workers';
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import ArticleCard from '../../components/public/ArticleCard.astro';
+import CardGrid from '../../components/public/CardGrid.astro';
+import PageHead from '../../components/public/PageHead.astro';
 import { copy } from '../../config/site.config';
+import { places } from '../../config/places';
 import { createDb } from '../../db/client';
 import { listPublishedPosts } from '../../db/queries/public';
 
 // shortcut: one page with every article; paginate when the list outgrows a comfortable scroll (~100 posts).
 const posts = await listPublishedPosts(createDb(env.DB));
 ---
-<BaseLayout title={copy.allArticles}>
-  <h1>{copy.allArticles}</h1>
-  {posts.length === 0 ? (
-    <p>{copy.noArticles}</p>
-  ) : (
-    <ul class="cards">
-      {posts.map((post) => <li><ArticleCard post={post} /></li>)}
-    </ul>
-  )}
+<BaseLayout title={copy.allArticles} bleed>
+  <PageHead title={copy.allArticles} intro={copy.articlesIntro} place={places.kashanHouse} ground="tile" />
+  <div class="wrap room">
+    {posts.length === 0 ? <p>{copy.shelvesEmpty}</p> : <CardGrid posts={posts} lead />}
+  </div>
 </BaseLayout>
-
-<style>
-  .cards {
-    display: grid;
-    gap: var(--space-5);
-    max-width: var(--measure);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-</style>

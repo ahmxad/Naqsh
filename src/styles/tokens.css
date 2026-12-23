@@ -3,9 +3,8 @@
  * Components and global.css use var(--token); a unit test rejects raw colors,
  * lengths, durations and font names anywhere else in src/.
  *
- * Breakpoints: none. Layouts are intrinsic (clamp/min/flex-wrap). CSS custom
- * properties can't be used inside @media, so if a breakpoint is ever needed,
- * add it here as a documented token first and discuss.
+ * Layouts are intrinsic (clamp/min/flex-wrap). The one breakpoint is at the end of this
+ * file: it only switches the --wide-* tokens, so components never write a media query length.
  */
 
 :root {
@@ -14,11 +13,11 @@
   /* ── Color: light-dark(light, dark) ──────────────────────── */
   /* Each value resolves against the color-scheme of the element that uses it, so a page can force a scheme
      with data-theme (below) and the OS preference applies otherwise. */
-  --color-bg: light-dark(#f8f5ef, #15130f);            /* paper / night */
-  --color-surface: light-dark(#fffdf8, #1d1a16);
+  --color-bg: light-dark(#efedea, #131211);            /* courtyard marble / night */
+  --color-surface: light-dark(#fbfaf8, #1e1c1a);
   --color-text: light-dark(#1d1a16, #ece6da);          /* ink */
   --color-text-muted: light-dark(#5c554b, #b0a796);
-  --color-border: light-dark(#ddd5c7, #3a352d);
+  --color-border: light-dark(#cfcac2, #3d3935);
   --color-accent: light-dark(#1f4e79, #8fb8e0);        /* lapis */
   --color-accent-hover: light-dark(#163a5c, #b4d0ec);
   --color-on-accent: light-dark(#ffffff, #15130f);
@@ -27,11 +26,29 @@
   --color-fact: light-dark(#2c6249, #8cc9a8);          /* verdigris: documented fact */
   --color-interpretation: light-dark(#8a4b0f, #e8b26f); /* ochre: interpretation */
 
+  /* ── Grounds: each part of the site is a room with its own solid colour, taken from the photographs.
+     Same in both schemes. Apply with data-ground (below), which also re-points the text and accent tokens. ── */
+  --ground-lapis: #14304d;       /* Lahore and Samarkand tile */
+  --ground-brick: #7a3322;       /* Kashan brick */
+  --ground-tile: #0f4640;        /* Fez zellige green */
+  --ground-night: #1a120b;       /* Granada after dark */
+  --ground-accent: var(--ground-lapis); /* article heads; follows the post's accent */
+  --on-ground: #f7f3ea;
+  --on-ground-muted: #ddd3c2;
+  --gold: #f2bd57;               /* lamplight: links, threads and focus on a ground */
+  --gold-hover: #ffd88c;
+  /* Threads and stars of the connection graph, by top-level category. */
+  --star-1: #f2bd57;
+  --star-2: #6fd0c5;
+  --star-3: #f09a78;
+  --star-4: #a9c8f5;
+  --star-5: #b9d98a;
+
   /* ── Typography ─────────────────────────────────────────── */
   /* Families come from Astro's Fonts API (astro.config.mjs). Naskh comes first but only covers Arabic
      (unicode-range), so Latin text falls through to Source Serif and its metric-matched fallbacks. */
   --font-body: var(--font-naskh), var(--font-source-serif);
-  --font-heading: var(--font-naskh), var(--font-source-serif);
+  --font-heading: var(--font-naskh), var(--font-marcellus), var(--font-source-serif);
   --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Arabic', sans-serif;
 
   --text-sm: 0.875rem;
@@ -39,12 +56,14 @@
   --text-lg: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);
   --text-xl: clamp(1.5rem, 1.25rem + 1.2vw, 2rem);
   --text-2xl: clamp(1.875rem, 1.4rem + 2.2vw, 2.75rem);
-  --text-3xl: clamp(2.25rem, 1.5rem + 3.5vw, 3.75rem);
+  --text-3xl: clamp(2.25rem, 1.5rem + 3.5vw, 4rem);
+  --text-display: clamp(3.5rem, 2rem + 6vw, 7rem);
 
   --weight-regular: 400;
   --weight-semibold: 600;
   --weight-bold: 700;
 
+  --leading-none: 0.95;
   --leading-tight: 1.2;
   --leading-snug: 1.4;
   --leading-body: 1.65;
@@ -61,9 +80,15 @@
   --space-8: 4.5rem;
   --gutter: clamp(1rem, 4vw, 2.5rem);
   --measure: 68ch;               /* comfortable long-form line length */
-  --page-max: 72rem;
+  --page-max: 78rem;
   --content-min: 40rem;          /* article column before the sidebar wraps below it */
-  --sidebar-width: 18rem;
+  --sidebar-width: 21rem;
+  --nav-width: 15rem;            /* dashboard sidebar */
+  --card-min: 19rem;             /* narrowest card before a grid drops a column */
+  --door-min: 13rem;
+  --thumb: 4rem;
+  --header-height: 7rem;         /* two rows on a phone; one on --wide */
+  --wordmark-size: 2.75rem;
 
   /* ── Shape ──────────────────────────────────────────────── */
   --radius-sm: 4px;
@@ -80,13 +105,42 @@
   --ratio-video: 16 / 9;
   --lift: -2px;                  /* hover lift for cards */
 
+  /* A Persian four-centred arch, in percentages so it fits any box. */
+  --arch: polygon(0% 100%, 0% 34%, 0.5% 30.6%, 2.1% 27.3%, 4.6% 24.1%, 8.1% 21.1%, 12.5% 18.4%, 17.6% 16%, 23.5% 13.9%, 29.9% 12.3%, 50% 0%, 70.1% 12.3%, 76.5% 13.9%, 82.4% 16%, 87.5% 18.4%, 91.9% 21.1%, 95.4% 24.1%, 97.9% 27.3%, 99.5% 30.6%, 100% 34%, 100% 100%);
+  --ratio-door: 3 / 4.4;
+  --ratio-photo: 4 / 3;
+  --pattern: url('/pattern.svg'); /* star-and-cross tiling, used as a mask so its colour is a token */
+  --pattern-size: 5rem;
+  --door-height: 32rem;            /* tallest a door photo gets */
+  --photo-height: clamp(18rem, 52svh, 34rem);
+  --graph-panel: 20rem;
+  --graph-wide: clamp(26rem, 74svh, 44rem);
+
+  /* ── The gate (home page): a 4:3 photograph whose doorway is cut out, sized to always cover the screen with
+     the doorway (50.5% / 65.3% of the photo) in the middle, then scaled around it as the reader scrolls. ── */
+  --screen: 100svh;
+  --gate-width: max(104vw, 185svh);
+  --gate-height: calc(var(--gate-width) * 0.75);
+  --gate-left: calc(50% - var(--gate-width) * 0.505);
+  --gate-top: calc(52svh - var(--gate-height) * 0.653);
+  --gate-origin: 50.5% 65.3%;
+  --gate-scale: 15;
+  --gate-scroll: 280svh;
+  --plaque-width: 36rem;
+
   /* ── Motion ─────────────────────────────────────────────── */
   --duration-fast: 120ms;
   --duration-base: 200ms;
+  --duration-slow: 700ms;
+  --duration-draw: 1600ms;       /* a thread drawing itself between two stars */
+  --photo-zoom: 1.04;
   --easing-standard: cubic-bezier(0.2, 0, 0, 1);
 
   /* ── Layers ─────────────────────────────────────────────── */
+  --z-behind: -1;
+  --z-raised: 1;
   --z-popover: 10;
+  --z-header: 20;
   --z-skip-link: 100;
 }
 
@@ -97,19 +151,56 @@
 
 /* …and pick an accent. Every accent is contrast-checked in both schemes (tests/unit/design-tokens.test.ts). */
 [data-accent='madder'] {
+  --ground-accent: #6b2222;
   --color-accent: light-dark(#9b2c2c, #f0a39b);
   --color-accent-hover: light-dark(#7a2121, #f7c6c0);
   --color-selection: light-dark(#f3d3cf, #5c2a26);
 }
 [data-accent='malachite'] {
+  --ground-accent: #17473a;
   --color-accent: light-dark(#2f6b4f, #8fd1ae);
   --color-accent-hover: light-dark(#22513b, #b5e2c9);
   --color-selection: light-dark(#cfe8da, #24473a);
 }
 [data-accent='tyrian'] {
+  --ground-accent: #4b224b;
   --color-accent: light-dark(#6b2f6b, #d6a3d6);
   --color-accent-hover: light-dark(#522452, #e6c4e6);
   --color-selection: light-dark(#ead3ea, #4a2a4a);
+}
+
+/* ── Grounds ──────────────────────────────────────────────── */
+[data-ground] {
+  color-scheme: dark;
+  background: var(--ground);
+  color: var(--on-ground);
+  --color-bg: var(--ground);
+  --color-surface: rgb(255 255 255 / 0.07);
+  --color-text: var(--on-ground);
+  --color-text-muted: var(--on-ground-muted);
+  --color-border: rgb(255 255 255 / 0.24);
+  --color-accent: var(--gold);
+  --color-accent-hover: var(--gold-hover);
+  --color-on-accent: var(--ground-night);
+  --color-focus: var(--gold);
+}
+[data-ground='lapis'] { --ground: var(--ground-lapis); }
+[data-ground='brick'] { --ground: var(--ground-brick); }
+[data-ground='tile'] { --ground: var(--ground-tile); }
+[data-ground='night'] { --ground: var(--ground-night); }
+[data-ground='accent'] { --ground: var(--ground-accent); }
+
+/* ── The one breakpoint: room for something beside the content ── */
+:root {
+  --wide-sticky: static;
+  --wide-height: auto;
+}
+@media (min-width: 64rem) {
+  :root {
+    --header-height: 4.5rem;
+    --wide-sticky: sticky;
+    --wide-height: 100dvh;
+  }
 }
 
 /* ── Reduced motion: collapse all durations ───────────────── */
@@ -117,6 +208,9 @@
   :root {
     --duration-fast: 0ms;
     --duration-base: 0ms;
+    --duration-slow: 0ms;
+    --duration-draw: 0ms;
+    --photo-zoom: 1;
     --lift: 0;
   }
 }

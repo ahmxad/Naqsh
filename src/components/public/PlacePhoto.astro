@@ -1,0 +1,67 @@
+---
+// A photograph of a real place, with a small label saying where it is. Credits are on /credits/.
+import type { ImageMetadata } from 'astro';
+import { getImage } from 'astro:assets';
+import type { Place } from '../../config/places';
+
+interface Props {
+  place: Place;
+  sizes: string;
+  widths?: number[];
+  /** A crop for upright screens, when the full photograph would mostly be cut off. */
+  strip?: { image: ImageMetadata; width: number };
+  /** Above the fold: load it first. */
+  eager?: boolean;
+  /** In view, but must not compete with the eager photograph. */
+  background?: boolean;
+  /** Empty when the photograph only decorates a link that already has a name. */
+  alt?: string;
+  label?: boolean;
+}
+
+const { place, sizes, strip, widths = [640, 1200, 2000], eager = false, background = false, alt = place.alt, label = true } = Astro.props;
+// astro dev encodes on request, and AVIF takes seconds per photograph.
+const format = import.meta.env.DEV ? 'webp' : 'avif';
+const quality = 45;
+const fitting = widths.filter((w) => w <= place.image.width);
+const [modern, fallback, crop] = await Promise.all([
+  getImage({ src: place.image, widths: fitting, format, quality }),
+  getImage({ src: place.image, width: fitting.at(-1), format: 'webp', quality }),
+  strip && getImage({ src: strip.image, width: strip.width, format, quality }),
+]);
+---
+<figure class="place">
+  <picture>
+    {crop && <source media="(max-aspect-ratio: 7/10)" srcset={crop.src} type={`image/${format}`} />}
+    <source srcset={modern.srcSet.attribute} sizes={sizes} type={`image/${format}`} />
+    <img src={fallback.src} alt={alt} width={place.image.width} height={place.image.height} loading={eager ? 'eager' : 'lazy'} fetchpriority={eager ? 'high' : background ? 'low' : undefined} decoding="async" />
+  </picture>
+  {label && <figcaption>{place.name}, {place.where}</figcaption>}
+</figure>
+
+<style>
+  .place {
+    position: relative;
+    margin: 0;
+    overflow: hidden;
+  }
+  picture {
+    display: contents;
+  }
+  img {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+  figcaption {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-end: 0;
+    padding: var(--space-1) var(--space-3);
+    background: var(--ground-night);
+    color: var(--on-ground);
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+  }
+</style>

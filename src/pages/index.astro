@@ -1,49 +1,93 @@
 ---
 import { env } from 'cloudflare:workers';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import ArticleCard from '../components/public/ArticleCard.astro';
-import { copy, site } from '../config/site.config';
+import CardGrid from '../components/public/CardGrid.astro';
+import Doors from '../components/public/Doors.astro';
+import Gate from '../components/public/Gate.astro';
+import ConnectionGraph from '../components/shared/ConnectionGraph.astro';
+import { copy } from '../config/site.config';
 import { routes } from '../config/routes';
 import { createDb } from '../db/client';
-import { listPublishedPosts } from '../db/queries/public';
+import { listCategories, listPublishedGraph, listPublishedPosts } from '../db/queries/public';
+import { categoryDoors } from '../domain/category-tree';
+import { rootIndex } from '../domain/graph';
 
-const LATEST = 6;
-const latest = await listPublishedPosts(createDb(env.DB), { limit: LATEST });
+const LATEST = 7; // one large card and two rows of three
+const db = createDb(env.DB);
+const [latest, categories, graph] = await Promise.all([listPublishedPosts(db, { limit: LATEST }), listCategories(db), listPublishedGraph(db)]);
+const doors = categoryDoors(categories, null, graph.filed).map((d) => ({ ...d, href: routes.category([d.slug]) }));
+const groups = rootIndex(categories, graph.filed);
 ---
-<BaseLayout>
-  <section class="intro" aria-labelledby="intro-title">
-    <h1 id="intro-title">{site.name}</h1>
-    <p class="lede">{site.description}</p>
+<BaseLayout bleed>
+  <Gate />
+
+  <section class="room" aria-labelledby="latest-title">
+    <div class="wrap">
+      <div class="heading">
+        <h2 id="latest-title">{copy.latestArticles}</h2>
+        {latest.length > 0 && <a href={routes.articles()}>{copy.allArticles}</a>}
+      </div>
+      {latest.length === 0 ? <p class="empty">{copy.shelvesEmpty}</p> : <CardGrid posts={latest} level="h3" lead />}
+    </div>
   </section>
 
-  <section aria-labelledby="latest-title">
-    <h2 id="latest-title">{copy.latestArticles}</h2>
-    {latest.length === 0 ? (
-      <p>{copy.noArticles}</p>
-    ) : (
-      <ul class="cards">
-        {latest.map((post) => <li><ArticleCard post={post} level="h3" /></li>)}
-      </ul>
-    )}
-    <p><a href={routes.articles()}>{copy.allArticles}</a></p>
-  </section>
+  {doors.length > 0 && (
+    <section class="room" data-ground="brick" aria-labelledby="doors-title">
+      <div class="wrap subjects">
+        <div class="invite">
+          <h2 id="doors-title">{copy.doorsTitle}</h2>
+          <p class="lede">{copy.doorsText}</p>
+        </div>
+        <Doors items={doors} level="h3" />
+      </div>
+    </section>
+  )}
+
+  {graph.edges.length > 0 && (
+    <section class="room" data-ground="lapis" aria-labelledby="graph-title">
+      <div class="wrap">
+        <div class="heading">
+          <h2 id="graph-title">{copy.connectionsTitle}</h2>
+          <a href={routes.connections()}>{copy.openGraph}</a>
+        </div>
+        <p class="lede">{copy.connectionsIntro}</p>
+      </div>
+      <ConnectionGraph nodes={graph.nodes.map((n) => ({ ...n, href: routes.article(n.slug), group: groups.get(n.id) }))} edges={graph.edges} />
+    </section>
+  )}
 </BaseLayout>
 
 <style>
-  .intro {
-    max-width: var(--measure);
-    margin-block-end: var(--space-7);
+  .heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-5);
+  }
+  .heading a {
+    font-family: var(--font-ui);
   }
   .lede {
-    font-size: var(--text-lg);
-    line-height: var(--leading-snug);
+    max-width: var(--measure);
+    margin-block-end: var(--space-6);
     color: var(--color-text-muted);
   }
-  .cards {
-    display: grid;
-    gap: var(--space-5);
-    margin: 0 0 var(--space-5);
-    padding: 0;
-    list-style: none;
+  .subjects {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-5) var(--space-7);
+  }
+  .invite {
+    flex: 1 1 var(--door-min);
+  }
+  .subjects > :global(.doors) {
+    flex: 2 1 var(--content-min);
+  }
+  .empty {
+    max-width: var(--measure);
+    margin: 0;
+    font-size: var(--text-lg);
+    color: var(--color-text-muted);
   }
 </style>

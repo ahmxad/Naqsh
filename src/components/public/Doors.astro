@@ -1,0 +1,78 @@
+---
+// Subjects as doorways: each top-level category is a photographed door under an arch.
+import { copy } from '../../config/site.config';
+import { doors } from '../../config/places';
+import PlacePhoto from './PlacePhoto.astro';
+
+interface Props {
+  items: { name: string; description: string | null; href: string; count: number }[];
+  level?: 'h2' | 'h3';
+}
+
+const { items, level: Heading = 'h2' } = Astro.props;
+---
+<ul class="doors">
+  {items.map((item, i) => (
+    <li class="door">
+      <div class="arch"><PlacePhoto place={doors[i % doors.length]} alt="" sizes="(min-width: 40rem) 22rem, 90vw" widths={[400, 800]} label={false} /></div>
+      <Heading><a href={item.href}>{item.name}</a></Heading>
+      {item.description && <p>{item.description}</p>}
+      <p class="count">{copy.articleCount(item.count)}</p>
+    </li>
+  ))}
+</ul>
+
+<style>
+  .doors {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(var(--door-min), 100%), 1fr));
+    gap: var(--space-6);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .door {
+    position: relative;
+  }
+  .arch {
+    max-block-size: var(--door-height);
+    inline-size: 100%;
+    aspect-ratio: var(--ratio-door);
+    clip-path: var(--arch);
+    margin-block-end: var(--space-4);
+  }
+  .arch :global(.place) {
+    block-size: 100%;
+  }
+  .arch :global(img) {
+    transition: scale var(--duration-slow) var(--easing-standard);
+  }
+  .door:hover :global(img) {
+    scale: var(--photo-zoom);
+  }
+  .door > :global(:is(h2, h3)) {
+    margin-block-end: var(--space-1);
+    font-size: var(--text-xl);
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+  a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .door:hover a {
+    text-decoration: underline;
+  }
+  p {
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+  .count {
+    margin-block-start: var(--space-2);
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+  }
+</style>

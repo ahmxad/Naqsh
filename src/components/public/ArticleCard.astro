@@ -1,31 +1,38 @@
 ---
 import { routes } from '../../config/routes';
 import { textDirection } from '../../domain/language';
+import CoverArt from './CoverArt.astro';
 import PostDates from './PostDates.astro';
 
 interface Props {
-  post: { slug: string; title: string; subtitle: string | null; excerpt: string | null; lang: string; publishedAt: Date | null };
+  post: { id: number; slug: string; title: string; subtitle: string | null; excerpt: string | null; lang: string; publishedAt: Date | null; coverPath: string | null };
   /** Heading level inside the list's section. */
   level?: 'h2' | 'h3';
+  /** The newest article: picture and text side by side. */
+  feature?: boolean;
 }
 
-const { post, level: Heading = 'h2' } = Astro.props;
+const { post, level: Heading = 'h2', feature = false } = Astro.props;
 const dir = textDirection(post.lang);
 ---
-<article class="card">
-  <Heading class="title" lang={post.lang} dir={dir}><a href={routes.article(post.slug)}>{post.title}</a></Heading>
-  {post.subtitle && <p class="subtitle" lang={post.lang} dir={dir}>{post.subtitle}</p>}
-  {post.publishedAt && <PostDates published={post.publishedAt} lang={post.lang} />}
-  {post.excerpt && <p class="excerpt" lang={post.lang} dir={dir}>{post.excerpt}</p>}
+<article class:list={['card', { feature }]}>
+  <div class="picture"><CoverArt post={post} sizes={feature ? '(min-width: 60rem) 45rem, 100vw' : '(min-width: 40rem) 26rem, 100vw'} /></div>
+  <div class="text">
+    <Heading class="title" lang={post.lang} dir={dir}><a href={routes.article(post.slug)}>{post.title}</a></Heading>
+    {post.subtitle && <p class="subtitle" lang={post.lang} dir={dir}>{post.subtitle}</p>}
+    {post.excerpt && <p class="excerpt" lang={post.lang} dir={dir}>{post.excerpt}</p>}
+    {post.publishedAt && <PostDates published={post.publishedAt} lang={post.lang} />}
+  </div>
 </article>
 
 <style>
   .card {
     position: relative;
-    padding: var(--space-4) var(--space-5);
-    border: var(--border-width) solid var(--color-border);
-    border-radius: var(--radius-md);
+    display: flex;
+    flex-direction: column;
+    block-size: 100%;
     background: var(--color-surface);
+    border-block-end: var(--border-width-accent) solid var(--color-accent);
     box-shadow: var(--shadow-sm);
     transition:
       transform var(--duration-base) var(--easing-standard),
@@ -37,9 +44,28 @@ const dir = textDirection(post.lang);
     transform: translateY(var(--lift));
     box-shadow: var(--shadow-md);
   }
+  .card:hover :global(img) {
+    scale: var(--photo-zoom);
+  }
+  .picture :global(.art) {
+    aspect-ratio: var(--ratio-photo);
+  }
+  .text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    flex: 1;
+    padding: var(--space-5);
+  }
+  .text > :global(*) {
+    margin: 0;
+  }
+  .text > :global(.dates) {
+    margin-block-start: auto;
+    padding-block-start: var(--space-3);
+  }
   .title {
     font-size: var(--text-xl);
-    margin-block-end: var(--space-2);
   }
   .title a {
     color: var(--color-text);
@@ -49,16 +75,31 @@ const dir = textDirection(post.lang);
     content: '';
     position: absolute;
     inset: 0;
-    border-radius: var(--radius-md);
   }
   .title a:hover {
     text-decoration: underline;
   }
   .subtitle {
-    margin-block-end: var(--space-2);
     color: var(--color-text-muted);
   }
-  .excerpt {
-    margin: var(--space-2) 0 0;
+  .feature {
+    flex-flow: row wrap;
+  }
+  .feature .picture {
+    flex: 3 1 var(--card-min);
+  }
+  .feature .picture :global(.art) {
+    block-size: 100%;
+  }
+  .feature .text {
+    flex: 2 1 var(--card-min);
+    justify-content: center;
+    padding: var(--space-6);
+  }
+  .feature .title {
+    font-size: var(--text-2xl);
+  }
+  .feature .text > :global(.dates) {
+    margin-block-start: 0;
   }
 </style>

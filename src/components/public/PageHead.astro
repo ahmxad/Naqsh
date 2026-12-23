@@ -1,0 +1,68 @@
+---
+// The entrance to a page: a solid-coloured wall with the title, and a photograph seen through an arch.
+import type { Place } from '../../config/places';
+import PlacePhoto from './PlacePhoto.astro';
+
+interface Props {
+  title: string;
+  intro?: string | null;
+  place: Place;
+  ground: 'lapis' | 'brick' | 'tile' | 'night';
+}
+
+const { title, intro, place, ground } = Astro.props;
+---
+<div class="head" data-ground={ground}>
+  <div class="wrap inner">
+    <div class="text">
+      <slot name="before" />
+      <h1>{title}</h1>
+      {intro && <p>{intro}</p>}
+      <slot />
+    </div>
+    <div class="photo"><PlacePhoto place={place} sizes="(min-width: 60rem) 40rem, 80vw" widths={[580, 800, 1200]} eager label={false} /></div>
+  </div>
+</div>
+
+<style>
+  .head {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+  }
+  .head::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: var(--z-behind);
+    background: var(--on-ground);
+    opacity: 0.09;
+    mask: var(--pattern) 0 0 / var(--pattern-size);
+  }
+  .inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--space-5) var(--space-7);
+    padding-block-start: var(--space-6);
+  }
+  .text {
+    flex: 1 1 var(--sidebar-width);
+    padding-block: var(--space-5) var(--space-7);
+  }
+  .text p {
+    max-width: var(--plaque-width);
+    margin: 0;
+    font-size: var(--text-lg);
+    line-height: var(--leading-snug);
+    color: var(--color-text-muted);
+  }
+  .photo {
+    flex: 1 1 var(--sidebar-width);
+    block-size: var(--photo-height);
+    clip-path: var(--arch);
+  }
+  .photo :global(.place) {
+    block-size: 100%;
+  }
+</style>

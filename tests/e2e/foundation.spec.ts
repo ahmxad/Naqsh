@@ -14,6 +14,8 @@ const pages = [
   routes.article('samarkand-on-the-silk-roads'),
   routes.categories(),
   routes.category(['history', 'islamic-world']),
+  routes.connections(),
+  routes.credits(),
   '/this-page-does-not-exist',
 ];
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];

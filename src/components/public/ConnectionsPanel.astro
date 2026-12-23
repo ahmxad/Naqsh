@@ -13,6 +13,8 @@ const { groups } = Astro.props;
 {groups.length > 0 && (
   <aside class="connections" aria-labelledby="connections-heading">
     <h2 id="connections-heading">{copy.connections}</h2>
+    <slot />
+    <div class="list">
     {groups.map((group) => (
       <section>
         <h3>{group.label}</h3>
@@ -31,6 +33,7 @@ const { groups } = Astro.props;
         </ul>
       </section>
     ))}
+    </div>
   </aside>
 )}
 
@@ -52,12 +55,15 @@ const { groups } = Astro.props;
 
 <style>
   .connections {
-    padding: var(--space-5);
-    border: var(--border-width) solid var(--color-border);
-    border-radius: var(--radius-md);
     background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+  }
+  .list {
+    padding: 0 var(--space-5) var(--space-5);
   }
   h2 {
+    margin: 0;
+    padding: var(--space-4) var(--space-5);
     font-size: var(--text-xl);
   }
   h3 {

@@ -14,6 +14,23 @@ export const site = {
 
 /** Reader-facing interface text (English; article content carries its own language). */
 export const copy = {
+  enter: 'Read the articles',
+  followThreads: 'Follow the connections',
+  insideTitle: 'Come in. Every room here opens onto another.',
+  insideText: 'Articles cite their sources, and each one is tied to the people, places and events around it.',
+  shelvesEmpty: 'The shelves are still being filled. The first articles are on their way.',
+  doorsTitle: 'Choose a door',
+  doorsText: 'Each subject is a way in. Its rooms hold every article filed beneath it.',
+  articleCount: (n: number) => (n === 1 ? '1 article' : `${n} articles`),
+  articlesIntro: 'Everything in the archive, newest first.',
+  connectionsTitle: 'How it all connects',
+  connectionsIntro: 'Every star is an article and every thread a connection between two of them. Hover to follow a thread, drag to untangle, click to read.',
+  connectionsList: 'All connections',
+  noConnections: 'No articles are connected yet.',
+  pauseMotion: 'Pause motion',
+  openGraph: 'Open the full map',
+  credits: 'Photo credits',
+  creditsIntro: 'The rooms of this site are real places. These photographers shared them under free licences; the edits made here are shared under the same terms.',
   latestArticles: 'Latest articles',
   allArticles: 'All articles',
   noArticles: 'No articles yet.',

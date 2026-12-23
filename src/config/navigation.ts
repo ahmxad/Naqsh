@@ -9,6 +9,7 @@ export interface NavItem {
 export const primaryNav: readonly NavItem[] = [
   { label: 'Articles', href: routes.articles() },
   { label: 'Categories', href: routes.categories() },
+  { label: 'Connections', href: routes.connections() },
 ];
 
 /** Accessible name for the primary navigation landmark. */

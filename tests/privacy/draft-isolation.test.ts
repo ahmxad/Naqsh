@@ -34,6 +34,12 @@ const probes: Record<keyof typeof publicQueries, () => Promise<unknown>> = {
     await publicQueries.listPublishedConnections(db, 2),
     await publicQueries.listPublishedConnections(db, 4),
   ],
+  // Ids count too: an edge or filing that names the draft's id (4) would reveal it.
+  listPublishedGraph: async () => {
+    const { nodes, edges, filed } = await publicQueries.listPublishedGraph(db);
+    const leaks = nodes.some((n) => n.id === 4) || edges.some((e) => e.from === 4 || e.to === 4) || filed.some((f) => f.postId === 4);
+    return [nodes, edges, leaks ? 'CANARY' : null];
+  },
 };
 
 describe('draft isolation', () => {

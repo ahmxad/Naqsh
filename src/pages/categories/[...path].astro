@@ -2,9 +2,11 @@
 import { env } from 'cloudflare:workers';
 import type { GetStaticPaths } from 'astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import ArticleCard from '../../components/public/ArticleCard.astro';
+import CardGrid from '../../components/public/CardGrid.astro';
+import PageHead from '../../components/public/PageHead.astro';
 import Breadcrumbs from '../../components/public/Breadcrumbs.astro';
 import { copy } from '../../config/site.config';
+import { doors } from '../../config/places';
 import { routes } from '../../config/routes';
 import { createDb } from '../../db/client';
 import { listCategories, listPublishedPostsInCategory } from '../../db/queries/public';
@@ -18,23 +20,23 @@ export const getStaticPaths = (async () => {
     const children = buildTree(rows.filter((r) => r.parentId === category.id));
     return {
       params: { path: trail.map((t) => t.slug).join('/') },
-      props: { category, trail, children: children.map((c) => ({ name: c.name, slugPath: [...trail.map((t) => t.slug), c.slug] })) },
+      props: { place: doors[Math.max(0, buildTree(rows).findIndex((r) => r.id === trail[0].id)) % doors.length], category, trail, children: children.map((c) => ({ name: c.name, slugPath: [...trail.map((t) => t.slug), c.slug] })) },
     };
   });
 }) satisfies GetStaticPaths;
 
-const { category, trail, children } = Astro.props;
+const { place, category, trail, children } = Astro.props;
 const posts = await listPublishedPostsInCategory(createDb(env.DB), category.id);
 const crumbs = [
   { label: copy.categories, href: routes.categories() },
   ...trail.map((t, i) => ({ label: t.name, href: routes.category(trail.slice(0, i + 1).map((x) => x.slug)) })),
 ];
 ---
-<BaseLayout title={category.name} description={category.description ?? undefined}>
-  <Breadcrumbs items={crumbs} />
-  <h1>{category.name}</h1>
-  {category.description && <p class="description">{category.description}</p>}
-
+<BaseLayout title={category.name} description={category.description ?? undefined} bleed>
+  <PageHead title={category.name} intro={category.description} place={place} ground="tile">
+    <Breadcrumbs slot="before" items={crumbs} />
+  </PageHead>
+  <div class="wrap room">
   {children.length > 0 && (
     <nav class="narrow" aria-labelledby="narrow-heading">
       <h2 id="narrow-heading">{copy.subcategories}</h2>
@@ -47,19 +49,14 @@ const crumbs = [
   {posts.length === 0 ? (
     <p>{copy.noArticles}</p>
   ) : (
-    <ul class="cards">
-      {posts.map((post) => <li><ArticleCard post={post} /></li>)}
-    </ul>
+    <CardGrid posts={posts} />
   )}
+  </div>
 </BaseLayout>
 
 <style>
-  .description {
-    max-width: var(--measure);
-    color: var(--color-text-muted);
-  }
   .narrow {
-    margin-block: var(--space-5);
+    margin-block-end: var(--space-6);
   }
   .narrow h2 {
     font-family: var(--font-ui);
@@ -90,13 +87,5 @@ const crumbs = [
   }
   .narrow a:hover {
     border-color: var(--color-accent);
-  }
-  .cards {
-    display: grid;
-    gap: var(--space-5);
-    max-width: var(--measure);
-    margin: var(--space-5) 0 0;
-    padding: 0;
-    list-style: none;
   }
 </style>

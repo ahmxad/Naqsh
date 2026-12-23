@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { breadcrumb, buildTree, flattenTree, subtreeIds, wouldCreateCycle, type CategoryNode } from '../../src/domain/category-tree';
+import { breadcrumb, buildTree, categoryDoors, flattenTree, subtreeIds, wouldCreateCycle, type CategoryNode } from '../../src/domain/category-tree';
 
 const c = (id: number, parentId: number | null, name: string, sortOrder = 0): CategoryNode => ({ id, parentId, name, sortOrder });
 
@@ -25,6 +25,18 @@ describe('flattenTree', () => {
       '3:House of Wisdom',
       '4:Translators',
     ]);
+  });
+});
+
+describe('categoryDoors', () => {
+  it('lists one level in display order and counts each post in a subtree once', () => {
+    const filed = [
+      { postId: 1, categoryId: 4 },
+      { postId: 1, categoryId: 5 },
+      { postId: 2, categoryId: 6 },
+    ];
+    expect(categoryDoors(rows, null, filed).map((d) => [d.name, d.count])).toEqual([['Geography', 0], ['History', 2]]);
+    expect(categoryDoors(rows, 1, filed).map((d) => [d.name, d.count])).toEqual([['Ancient Mediterranean', 1], ['Islamic World', 1]]);
   });
 });
 

@@ -21,6 +21,13 @@ const pairs: [fg: string, bg: string, min: number][] = [
   ['--color-fact', '--color-surface', TEXT],
   ['--color-interpretation', '--color-bg', TEXT],
   ['--color-interpretation', '--color-surface', TEXT],
+  ...['--ground-lapis', '--ground-brick', '--ground-tile', '--ground-night', '--ground-accent'].flatMap((ground): [string, string, number][] => [
+    ['--on-ground', ground, TEXT],
+    ['--on-ground-muted', ground, TEXT],
+    ['--gold', ground, TEXT],
+    ['--gold-hover', ground, TEXT],
+  ]),
+  ...['--star-1', '--star-2', '--star-3', '--star-4', '--star-5'].map((star): [string, string, number] => [star, '--ground-lapis', UI]),
   ['--color-focus', '--color-bg', UI],
   ['--color-focus', '--color-surface', UI],
 ];

@@ -1,0 +1,29 @@
+---
+import ArticleCard from './ArticleCard.astro';
+
+interface Props {
+  posts: Parameters<typeof ArticleCard>[0]['post'][];
+  level?: 'h2' | 'h3';
+  /** Show the first article large. */
+  lead?: boolean;
+}
+
+const { posts, level, lead = false } = Astro.props;
+---
+<ul class="cards">
+  {posts.map((post, i) => <li class:list={{ lead: lead && i === 0 }}><ArticleCard post={post} level={level} feature={lead && i === 0} /></li>)}
+</ul>
+
+<style>
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(var(--card-min), 100%), 1fr));
+    gap: var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .lead {
+    grid-column: 1 / -1;
+  }
+</style>

@@ -1,0 +1,69 @@
+---
+import { env } from 'cloudflare:workers';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ConnectionGraph from '../../components/shared/ConnectionGraph.astro';
+import { copy } from '../../config/site.config';
+import { routes } from '../../config/routes';
+import { createDb } from '../../db/client';
+import { listCategories, listPublishedGraph } from '../../db/queries/public';
+import { rootIndex } from '../../domain/graph';
+import { textDirection } from '../../domain/language';
+
+const db = createDb(env.DB);
+const [graph, categories] = await Promise.all([listPublishedGraph(db), listCategories(db)]);
+const groups = rootIndex(categories, graph.filed);
+const byId = new Map(graph.nodes.map((n) => [n.id, n]));
+---
+<BaseLayout title={copy.connections} description={copy.connectionsIntro} bleed>
+  <div class="map" data-ground="lapis">
+    <div class="wrap">
+      <h1>{copy.connectionsTitle}</h1>
+      <p class="lede">{graph.edges.length > 0 ? copy.connectionsIntro : copy.noConnections}</p>
+    </div>
+    {graph.nodes.length > 0 && <ConnectionGraph nodes={graph.nodes.map((n) => ({ ...n, href: routes.article(n.slug), group: groups.get(n.id) }))} edges={graph.edges} />}
+  </div>
+  {graph.edges.length > 0 && (
+    <section class="wrap room" aria-labelledby="list-title">
+      <h2 id="list-title">{copy.connectionsList}</h2>
+      <ul>
+        {graph.edges.map((e) => {
+          const [from, to] = [byId.get(e.from)!, byId.get(e.to)!];
+          return (
+            <li>
+              <div><a href={routes.article(from.slug)} lang={from.lang} dir={textDirection(from.lang)}>{from.title}</a></div>
+              <span class="kind">{e.label}</span>
+              <div><a href={routes.article(to.slug)} lang={to.lang} dir={textDirection(to.lang)}>{to.title}</a></div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  )}
+</BaseLayout>
+
+<style>
+  .map {
+    padding-block: var(--space-7);
+  }
+  .lede {
+    max-width: var(--measure);
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(var(--door-min), 100%), 1fr));
+    gap: var(--space-1) var(--space-5);
+    padding-block: var(--space-4);
+    border-block-end: var(--border-width) solid var(--color-border);
+  }
+  .kind {
+    color: var(--color-text-muted);
+    font-family: var(--font-ui);
+  }
+</style>

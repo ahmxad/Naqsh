@@ -5,6 +5,8 @@ import ArticleCover from './ArticleCover.astro';
 import ArticleNotes from './ArticleNotes.astro';
 import ConnectionsPanel from './ConnectionsPanel.astro';
 import PostDates from './PostDates.astro';
+import ConnectionGraph from '../shared/ConnectionGraph.astro';
+import { routes } from '../../config/routes';
 import { copy } from '../../config/site.config';
 import type { Media, Note, Post, Source } from '../../db/types';
 import { numberNotes } from '../../domain/citations';
@@ -17,7 +19,7 @@ interface Props {
   notes: { note: Note; source: Source | null }[];
   /** Categories the post is filed under, each linking to its page. */
   filedUnder: { name: string; href: string }[];
-  connections: Connection<{ slug: string; title: string; excerpt: string | null; lang: string }>[];
+  connections: Connection<{ id: number; slug: string; title: string; excerpt: string | null; lang: string }>[];
   cover: Media | null;
 }
 
@@ -25,6 +27,10 @@ const { post, notes, filedUnder, connections, cover } = Astro.props;
 const dir = textDirection(post.lang);
 const { numbered } = numberNotes(post.body, notes.map((n) => ({ ...n.note, source: n.source })));
 const notesHeadingId = 'notes-heading';
+// The article and its direct connections; both directions of a pair are separate rows, a neighbour is one star.
+const neighbours = [...new Map(connections.map((c) => [c.post.id, c.post])).values()];
+const stars = [post, ...neighbours].map((p) => ({ id: p.id, title: p.title, lang: p.lang, href: routes.article(p.slug), group: p.id }));
+const threads = connections.map((c) => ({ id: c.relationId, from: post.id, to: c.post.id, label: c.label }));
 const body = renderBody(post.body, {
   noteNumbers: new Map(numbered.map((n) => [n.key, n.number])),
   notesHeadingId,
@@ -33,67 +39,97 @@ const body = renderBody(post.body, {
 });
 ---
 <div class="layout" data-layout={post.layout}>
-  {cover && post.coverStyle === 'banner' && <ArticleCover media={cover} coverStyle="banner" />}
-  <article class="article" aria-labelledby="article-title">
-    <header lang={post.lang} dir={dir}>
-      {filedUnder.length > 0 && (
-        <nav class="filed" aria-label={copy.filedUnder} lang="en" dir="ltr">
-          {filedUnder.map((c, i) => <>{i > 0 && ' · '}<a href={c.href}>{c.name}</a></>)}
-        </nav>
-      )}
-      <h1 id="article-title">{post.title}</h1>
-      {post.subtitle && <p class="subtitle">{post.subtitle}</p>}
-      {post.publishedAt && <PostDates published={post.publishedAt} updated={post.updatedAt} lang={post.lang} />}
-    </header>
-    {cover && post.coverStyle === 'inset' && <ArticleCover media={cover} coverStyle="inset" />}
-    <ArticleBody html={body.html} lang={post.lang} dir={dir} />
-    <slot name="after-body" />
-    <ArticleNotes notes={numbered} refIds={body.refIds} notesHeadingId={notesHeadingId} lang={post.lang} dir={dir} />
+  <article aria-labelledby="article-title">
+    <div class="entrance" data-ground="accent">
+      {cover && post.coverStyle === 'banner' && <ArticleCover media={cover} coverStyle="banner" />}
+      <div class="wrap opening">
+        <header lang={post.lang} dir={dir}>
+          {filedUnder.length > 0 && (
+            <nav class="filed" aria-label={copy.filedUnder} lang="en" dir="ltr">
+              {filedUnder.map((c, i) => <>{i > 0 && ' · '}<a href={c.href}>{c.name}</a></>)}
+            </nav>
+          )}
+          <h1 id="article-title">{post.title}</h1>
+          {post.subtitle && <p class="subtitle">{post.subtitle}</p>}
+          {post.publishedAt && <PostDates published={post.publishedAt} updated={post.updatedAt} lang={post.lang} />}
+        </header>
+        {cover && post.coverStyle === 'inset' && <ArticleCover media={cover} coverStyle="inset" />}
+      </div>
+    </div>
+    <div class="wrap room columns">
+      <div class="text">
+        <ArticleBody html={body.html} lang={post.lang} dir={dir} />
+        <slot name="after-body" />
+        <ArticleNotes notes={numbered} refIds={body.refIds} notesHeadingId={notesHeadingId} lang={post.lang} dir={dir} />
+      </div>
+      <ConnectionsPanel groups={groupConnections(connections)}>
+        <div class="map" data-ground="lapis"><ConnectionGraph nodes={stars} edges={threads} current={post.id} size="panel" /></div>
+      </ConnectionsPanel>
+    </div>
   </article>
-  <ConnectionsPanel groups={groupConnections(connections)} />
 </div>
 
 <style>
-  .layout {
+  .entrance {
+    position: relative;
+    isolation: isolate;
+  }
+  .entrance::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: var(--z-behind);
+    background: var(--on-ground);
+    opacity: 0.09;
+    mask: var(--pattern) 0 0 / var(--pattern-size);
+  }
+  .opening {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-start;
-    gap: var(--space-7);
-  }
-  .layout > :global(.cover) {
-    flex: 1 1 100%;
-    margin: 0;
-  }
-  .article {
-    flex: 999 1 var(--content-min);
-    min-width: 0;
-  }
-  .layout > :global(aside) {
-    flex: 1 1 var(--sidebar-width);
-    position: sticky;
-    inset-block-start: var(--space-5);
-  }
-  /* Centered: one column at reading width, connections below the article. */
-  [data-layout='centered'] {
-    flex-direction: column;
-    align-items: stretch;
-    max-width: var(--measure);
-    margin-inline: auto;
-  }
-  [data-layout='centered'] > :global(aside) {
-    position: static;
+    align-items: end;
+    justify-content: space-between;
+    gap: var(--space-5) var(--space-7);
   }
   header {
-    max-width: var(--measure);
-    margin-block-end: var(--space-6);
+    flex: 1 1 var(--sidebar-width);
+    padding-block: var(--space-7);
   }
   .filed {
     margin-block-end: var(--space-3);
     font-family: var(--font-ui);
-    font-size: var(--text-sm);
   }
   .subtitle {
+    max-width: var(--measure);
     font-size: var(--text-lg);
     color: var(--color-text-muted);
+  }
+  .columns {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    gap: var(--space-7);
+  }
+  .text {
+    flex: 999 1 var(--content-min);
+    min-inline-size: 0;
+  }
+  .columns > :global(aside) {
+    flex: 1 1 var(--sidebar-width);
+    min-inline-size: 0;
+    position: var(--wide-sticky);
+    inset-block-start: var(--space-5);
+  }
+  /* Centered: one column at reading width, connections below the article. */
+  [data-layout='centered'] .columns {
+    flex-direction: column;
+    align-items: stretch;
+    max-width: calc(var(--measure) + var(--gutter) * 2);
+  }
+  [data-layout='centered'] .columns > :global(aside) {
+    flex-basis: auto;
+    position: static;
+  }
+  [data-layout='centered'] .text {
+    flex: none;
   }
 </style>

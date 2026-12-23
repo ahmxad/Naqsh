@@ -23,9 +23,11 @@ interface Props {
   /** Per-post presentation: overrides the accent tokens and/or forces a color scheme (tokens.css). */
   accent?: (typeof POST_ACCENTS)[number];
   theme?: (typeof POST_THEMES)[number];
+  /** The page lays out its own full-width bands instead of sitting in the page margins. */
+  bleed?: boolean;
 }
 
-const { title, description = site.description, type = 'website', publishedTime, modifiedTime, contentLang = site.lang, noindex = false, accent = 'lapis', theme = 'auto' } = Astro.props;
+const { title, description = site.description, type = 'website', publishedTime, modifiedTime, contentLang = site.lang, noindex = false, accent = 'lapis', theme = 'auto', bleed = false } = Astro.props;
 const fullTitle = title ? `${title} — ${site.name}` : `${site.name} — ${site.tagline}`;
 const canonical = absoluteUrl(Astro.url.pathname, site.url);
 ---
@@ -52,12 +54,13 @@ const canonical = absoluteUrl(Astro.url.pathname, site.url);
     <!-- Preload the upright text face: where the metric-matched fallback (Georgia) is missing, e.g. Linux and
          Android, the late swap rewrapped long titles (Lighthouse CLS 0.23). Italic and Arabic still load on demand. -->
     <Font cssVariable="--font-source-serif" preload={[{ style: 'normal' }]} />
+    <Font cssVariable="--font-marcellus" preload={[{ subset: 'latin' }]} />
     <Font cssVariable="--font-naskh" />
   </head>
   <body>
     <a class="skip-link" href="#main">{site.skipLinkLabel}</a>
     <SiteHeader />
-    <main id="main" tabindex="-1">
+    <main id="main" tabindex="-1" class:list={{ wrap: !bleed, padded: !bleed }}>
       <slot />
     </main>
     <SiteFooter />
@@ -65,11 +68,8 @@ const canonical = absoluteUrl(Astro.url.pathname, site.url);
 </html>
 
 <style>
-  main {
-    width: 100%;
-    max-width: var(--page-max);
-    margin-inline: auto;
-    padding: var(--space-7) var(--gutter);
+  .padded {
+    padding-block: var(--space-7);
   }
   main:focus {
     outline: none;

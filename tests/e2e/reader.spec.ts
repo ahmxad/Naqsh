@@ -115,6 +115,56 @@ test('category browsing: tree → category → breadcrumbs → narrower category
   await expect(page.getByRole('heading', { name: 'ابن خلدون والمقدمة' })).toBeHidden();
 });
 
+test('connection map: threads follow the pointer, a drag moves a star without opening it, a click opens it', async ({ page }) => {
+  await page.goto(routes.connections());
+  const map = page.locator('[data-graph]');
+  const star = map.locator('[data-star]').filter({ hasText: 'The House of Wisdom' });
+  await expect(map).toHaveClass(/drawn/);
+  // The stars drift until paused; a drifting one never counts as stable, so hovering it needs the pause.
+  const pause = page.getByRole('button', { name: copy.pauseMotion });
+  await pause.click();
+  await expect(pause).toHaveAttribute('aria-pressed', 'true');
+  await star.locator('path').hover();
+  await expect(map.locator('[data-edge].on')).toHaveCount(2);
+
+  const before = (await star.locator('path').boundingBox())!;
+  await page.mouse.down();
+  await page.mouse.move(before.x + 150, before.y + 60, { steps: 5 });
+  await page.mouse.up();
+  await expect(page).toHaveURL(routes.connections());
+  expect((await star.locator('path').boundingBox())!.x).toBeGreaterThan(before.x + 60);
+
+  await star.locator('path').click();
+  await expect(page).toHaveURL(WISDOM);
+});
+
+test('connections are also listed as text', async ({ page }) => {
+  await page.goto(routes.connections());
+  const list = page.getByRole('region', { name: copy.connectionsList });
+  await expect(list.getByRole('listitem')).toHaveCount(2);
+  await expect(list.getByRole('link', { name: 'The Mongol Siege of Baghdad, 1258' })).toHaveAttribute('href', SIEGE);
+});
+
+test.describe('the gate on the home page', () => {
+  test('scrolling walks through the doorway into the hall', async ({ page }) => {
+    await page.goto(routes.home());
+    await expect(page.locator('.plaque')).toBeVisible();
+    await expect(page.locator('.welcome')).toBeHidden();
+    await page.evaluate(() => scrollTo(0, innerHeight * 1.8));
+    await expect(page.locator('.plaque')).toBeHidden();
+    await expect(page.locator('.welcome')).toBeVisible();
+  });
+
+  test('stays a still page under reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(routes.home());
+    await page.evaluate(() => scrollTo(0, innerHeight * 0.5));
+    await expect(page.locator('.plaque')).toBeVisible();
+    await expect(page.locator('.welcome')).toBeVisible();
+    expect(await page.locator('.wall .place').evaluate((el) => getComputedStyle(el).transform)).toBe('none');
+  });
+});
+
 test('Arabic articles render right-to-left', async ({ page }) => {
   await page.goto(routes.article('ابن-خلدون-والمقدمة'));
   const title = page.getByRole('heading', { level: 1 });
@@ -145,7 +195,7 @@ test.describe('without JavaScript', () => {
 
 test('keyboard walkthrough: every link and button on an article is reachable and visibly focused', async ({ page }) => {
   await page.goto(WISDOM);
-  const total = await page.locator('a[href], main button').count();
+  const total = await page.locator('a[href]:not([tabindex="-1"]), main button').count();
   const seen = new Set<string>();
   for (let i = 0; i < total + 5; i++) {
     await page.keyboard.press('Tab');

@@ -1,26 +1,61 @@
 ---
-import { site } from '../../config/site.config';
+import { copy, site } from '../../config/site.config';
+import { places } from '../../config/places';
+import { primaryNav } from '../../config/navigation';
+import { routes } from '../../config/routes';
+import PlacePhoto from '../public/PlacePhoto.astro';
+import Wordmark from './Wordmark.astro';
+
+const links = [...primaryNav, { label: copy.rssTitle, href: routes.rss() }, { label: copy.credits, href: routes.credits() }];
 ---
-<footer class="site-footer">
-  <div class="inner">
-    <p>{site.footerNote}</p>
+<footer class="site-footer" data-ground="night">
+  <div class="view"><PlacePhoto place={places.granadaNight} sizes="100vw" /></div>
+  <div class="wrap inner">
+    <div class="sign">
+      <Wordmark />
+      <p>{site.footerNote}</p>
+    </div>
+    <ul>
+      {links.map((l) => <li><a href={l.href}>{l.label}</a></li>)}
+    </ul>
   </div>
 </footer>
 
 <style>
   .site-footer {
     margin-block-start: auto;
-    border-block-start: var(--border-width) solid var(--color-border);
-    color: var(--color-text-muted);
     font-family: var(--font-ui);
-    font-size: var(--text-sm);
+  }
+  .view :global(.place) {
+    block-size: var(--photo-height);
   }
   .inner {
-    max-width: var(--page-max);
-    margin-inline: auto;
-    padding: var(--space-5) var(--gutter);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-5) var(--space-7);
+    padding-block: var(--space-6);
+  }
+  .sign {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .sign :global(svg) {
+    color: var(--gold);
   }
   p {
     margin: 0;
+    color: var(--color-text-muted);
+  }
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 </style>

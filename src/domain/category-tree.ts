@@ -67,3 +67,14 @@ export function flattenTree<T extends CategoryNode>(rows: readonly T[]): (T & { 
   walk(buildTree(rows), 0);
   return out;
 }
+
+/** The children of a category (or the top level) in display order, each with how many posts its whole subtree holds. */
+export function categoryDoors<T extends CategoryNode>(rows: readonly T[], parentId: number | null, filed: readonly { postId: number; categoryId: number }[]): (T & { count: number })[] {
+  return rows
+    .filter((r) => r.parentId === parentId)
+    .sort(bySortThenName)
+    .map((r) => {
+      const inside = new Set(subtreeIds(rows, r.id));
+      return { ...r, count: new Set(filed.filter((f) => inside.has(f.categoryId)).map((f) => f.postId)).size };
+    });
+}

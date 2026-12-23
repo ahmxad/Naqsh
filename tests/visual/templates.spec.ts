@@ -11,13 +11,14 @@ const shots: [name: string, path: string, width: number, colorScheme: 'light' | 
   ['article-rtl-mobile', routes.article('ابن-خلدون-والمقدمة'), 390, 'light'],
   ['categories', routes.categories(), 1280, 'light'],
   ['category-mobile', routes.category(['history', 'islamic-world']), 390, 'light'],
+  ['connections', routes.connections(), 1280, 'light'],
   ['not-found', '/missing/', 1280, 'light'],
 ];
 
 for (const [name, path, width, colorScheme] of shots) {
   test(name, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.emulateMedia({ colorScheme });
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     await page.goto(path);
     await page.evaluate(() => document.fonts.ready);
     await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true });

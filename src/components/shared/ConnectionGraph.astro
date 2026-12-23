@@ -1,0 +1,321 @@
+---
+// The connection map: stars (articles) tied by threads (connections). Drawn at build time, so it shows without
+// JavaScript; the script makes it live. Hidden from assistive technology because every page that uses it also
+// lists the same connections as text links.
+import { copy } from '../../config/site.config';
+import { layout, type Link } from '../../domain/graph';
+
+interface Props {
+  nodes: { id: number; title: string; lang: string; href: string; group?: number; draft?: boolean }[];
+  edges: { id: number; from: number; to: number; label: string }[];
+  /** The article this map belongs to, drawn larger. */
+  current?: number;
+  /** A connection just made in the dashboard: drawn last and brighter. */
+  fresh?: number;
+  size?: 'panel' | 'wide';
+}
+
+const { nodes, edges, current, fresh, size = 'wide' } = Astro.props;
+const [width, height] = size === 'wide' ? [1000, 560] : [360, 320];
+const index = new Map(nodes.map((n, i) => [n.id, i]));
+const links = edges.map((e): Link => [index.get(e.from)!, index.get(e.to)!]);
+const spots = layout(nodes.length, links, width, height).map((b) => ({ x: Math.round(b.x), y: Math.round(b.y) }));
+const degree = (i: number) => links.filter((l) => l.includes(i)).length;
+const limit = size === 'wide' ? 34 : 24;
+const short = (title: string) => ([...title].length > limit ? `${[...title].slice(0, limit - 2).join('').trimEnd()}…` : title);
+// Two crossed squares: the eight-pointed star of the tilework.
+const star = (r: number) => `M${-r} ${-r}H${r}V${r}H${-r}ZM0 ${-r * 1.42}L${r * 1.42} 0L0 ${r * 1.42}L${-r * 1.42} 0Z`;
+---
+<div class="frame">
+<svg class="graph" data-graph data-size={size} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+  {edges.map((e, i) => {
+    const [a, b] = links[i].map((n) => spots[n]);
+    return (
+      <g class="edge" data-edge={links[i].join(' ')} data-fresh={e.id === fresh ? '' : undefined}>
+        <path pathLength="1" d={`M${a.x} ${a.y}L${b.x} ${b.y}`} />
+        <circle r="3" cx={a.x} cy={a.y} />
+        <text x={(a.x + b.x) / 2} y={(a.y + b.y) / 2}>{e.label}</text>
+      </g>
+    );
+  })}
+  {nodes.map((n, i) => {
+    const r = Math.min(6 + degree(i) * 1.5, 14) + (n.id === current ? 4 : 0);
+    return (
+      <a class="star" data-star data-group={n.group === undefined ? undefined : n.group % 5} data-current={n.id === current ? '' : undefined} data-draft={n.draft ? '' : undefined} href={n.href} tabindex="-1">
+        <g transform={`translate(${spots[i].x} ${spots[i].y})`}>
+        <circle class="hit" r="24" />
+        <path d={star(r)} />
+        <text y={r * 1.42 + 18} lang={n.lang}>{short(n.title)}</text>
+        </g>
+      </a>
+    );
+  })}
+</svg>
+<!-- WCAG 2.2.2: motion that keeps going can be stopped. Shown once the script runs; not needed under reduced motion. -->
+<button type="button" class="pause" aria-pressed="false" hidden>{copy.pauseMotion}</button>
+</div>
+
+<script>
+  import { step, type Body, type Link } from '../../domain/graph';
+
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+  for (const svg of document.querySelectorAll<SVGSVGElement>('[data-graph]')) {
+    const stars = [...svg.querySelectorAll<SVGAElement>('[data-star]')];
+    const edges = [...svg.querySelectorAll<SVGGElement>('[data-edge]')];
+    const links = edges.map((e) => e.dataset.edge!.split(' ').map(Number) as unknown as Link);
+    const parts = edges.map((e) => [...e.children] as [SVGPathElement, SVGCircleElement, SVGTextElement]);
+    let { width, height } = svg.viewBox.baseVal;
+    const marks = stars.map((s) => s.firstElementChild as SVGGElement);
+    const bodies: Body[] = marks.map((m) => {
+      const { e, f } = m.transform.baseVal.consolidate()!.matrix;
+      return { x: e, y: f, vx: 0, vy: 0 };
+    });
+    let heat = 0;
+    let visible = false;
+    let frame = 0;
+    let clock = 0; // the drift's own time: it stops while paused
+    let last = 0;
+    let paused = false;
+
+    /** Work in real pixels, so labels keep their size on a phone. */
+    const fit = () => {
+      const { clientWidth: w, clientHeight: h } = svg;
+      if (!w || !h || (w === width && h === height)) return;
+      for (const b of bodies) {
+        b.x *= w / width;
+        b.y *= h / height;
+      }
+      [width, height] = [w, h];
+      svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      heat = 1;
+      if (still.matches) while (heat > 0.02) settle();
+      draw(clock);
+      run();
+    };
+    const settle = () => {
+      step(bodies, links, width, height, heat);
+      heat *= 0.98;
+    };
+
+    const draw = (time: number) => {
+      // A slow drift, like lamps on chains; none under reduced motion.
+      const at = bodies.map((b, i) =>
+        still.matches || b.held ? b : { x: b.x + Math.sin(time / 1900 + i * 2) * 4, y: b.y + Math.cos(time / 2300 + i * 3) * 4 },
+      );
+      marks.forEach((m, i) => m.setAttribute('transform', `translate(${at[i].x} ${at[i].y})`));
+      parts.forEach(([path, spark, label], i) => {
+        const a = at[links[i][0]];
+        const b = at[links[i][1]];
+        // A slightly slack thread: the control point hangs off the middle.
+        const cx = (a.x + b.x) / 2 - (b.y - a.y) * 0.12;
+        const cy = (a.y + b.y) / 2 + (b.x - a.x) * 0.12;
+        path.setAttribute('d', `M${a.x} ${a.y}Q${cx} ${cy} ${b.x} ${b.y}`);
+        const t = (time / 3600 + i * 0.37) % 1;
+        const u = 1 - t;
+        spark.setAttribute('cx', String(u * u * a.x + 2 * u * t * cx + t * t * b.x));
+        spark.setAttribute('cy', String(u * u * a.y + 2 * u * t * cy + t * t * b.y));
+        label.setAttribute('x', String((a.x + b.x) / 4 + cx / 2));
+        label.setAttribute('y', String((a.y + b.y) / 4 + cy / 2));
+      });
+    };
+    const tick = (time: number) => {
+      if (heat > 0.02) settle();
+      if (!paused) clock += Math.min(time - last, 50);
+      last = time;
+      draw(clock);
+      frame = visible && !((paused || still.matches) && heat <= 0.02) ? requestAnimationFrame(tick) : 0;
+    };
+    const run = () => {
+      if (!frame && visible) frame = requestAnimationFrame(tick);
+    };
+
+    // Hover: light the star's own threads and neighbours, dim the rest.
+    const focus = (i: number | null) => {
+      svg.classList.toggle('following', i !== null);
+      const near = new Set(i === null ? [] : [i]);
+      links.forEach(([a, b], e) => {
+        const on = i !== null && (a === i || b === i);
+        edges[e].classList.toggle('on', on);
+        if (on) near.add(a).add(b);
+      });
+      stars.forEach((s, n) => s.classList.toggle('on', near.has(n)));
+    };
+
+    stars.forEach((star, i) => {
+      let start: { x: number; y: number } | null = null;
+      let moved = false;
+      star.addEventListener('pointerenter', () => focus(i));
+      star.addEventListener('pointerleave', () => start || focus(null));
+      star.addEventListener('dragstart', (event) => event.preventDefault());
+      star.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0 || event.pointerType === 'touch') return; // touch scrolls the page and taps to open
+        start = { x: event.clientX, y: event.clientY };
+        moved = false;
+      });
+      star.addEventListener('pointermove', (event) => {
+        if (!start) return;
+        if (!moved && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 5) return;
+        if (!moved) star.setPointerCapture(event.pointerId);
+        moved = true;
+        const box = svg.getBoundingClientRect();
+        Object.assign(bodies[i], { x: event.clientX - box.left, y: event.clientY - box.top, held: true });
+        heat = Math.max(heat, 0.5);
+        run();
+      });
+      const drop = () => {
+        start = null;
+        bodies[i].held = false;
+      };
+      star.addEventListener('pointerup', drop);
+      star.addEventListener('pointercancel', drop);
+      // The click that ends a drag must not open the article.
+      star.addEventListener('click', (event) => moved && event.preventDefault());
+    });
+
+    const button = svg.parentElement!.querySelector('button')!;
+    button.hidden = still.matches;
+    button.addEventListener('click', () => {
+      paused = !paused;
+      button.setAttribute('aria-pressed', String(paused));
+      run();
+    });
+
+    svg.classList.add('live');
+    new ResizeObserver(fit).observe(svg);
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible) svg.classList.add('drawn');
+      run();
+    }, { threshold: 0.15 }).observe(svg);
+  }
+</script>
+
+<style>
+  .frame {
+    position: relative;
+  }
+  .frame .pause {
+    position: absolute;
+    inset-block-end: var(--space-3);
+    inset-inline-end: var(--space-3);
+    padding: var(--space-1) var(--space-3);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: 0;
+    background: var(--ground);
+    color: var(--on-ground);
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-regular);
+    cursor: pointer;
+  }
+  .frame .pause:hover,
+  .frame .pause[aria-pressed='true'] {
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+  .graph {
+    display: block;
+    inline-size: 100%;
+    block-size: var(--graph-wide);
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    user-select: none;
+  }
+  [data-size='panel'] {
+    block-size: var(--graph-panel);
+  }
+  .edge path {
+    fill: none;
+    stroke: var(--on-ground-muted);
+    stroke-width: 1.2;
+    opacity: 0.65;
+    stroke-dasharray: 1;
+    transition:
+      stroke-dashoffset var(--duration-draw) var(--easing-standard),
+      opacity var(--duration-base) var(--easing-standard),
+      stroke var(--duration-base) var(--easing-standard);
+  }
+  /* Threads draw themselves the first time the map is seen; without JavaScript they are simply there. */
+  .live .edge path {
+    stroke-dashoffset: 1;
+  }
+  .live.drawn .edge path {
+    stroke-dashoffset: 0;
+  }
+  .edge circle {
+    fill: var(--gold);
+    opacity: 0;
+    transition: opacity var(--duration-slow) var(--easing-standard);
+  }
+  .live.drawn .edge circle {
+    opacity: 0.9;
+    transition-delay: var(--duration-draw);
+  }
+  .edge text {
+    fill: var(--gold);
+    text-anchor: middle;
+    paint-order: stroke;
+    stroke: var(--ground);
+    stroke-width: 5;
+    opacity: 0;
+    transition: opacity var(--duration-base) var(--easing-standard);
+  }
+  .edge.on path,
+  [data-fresh] path {
+    stroke: var(--gold);
+    stroke-width: 2.4;
+    opacity: 1;
+  }
+  .edge.on text,
+  [data-fresh] text {
+    opacity: 1;
+  }
+  .live [data-fresh] path {
+    transition-delay: var(--duration-slow);
+  }
+  .star {
+    --star: var(--on-ground);
+    color: var(--on-ground);
+    cursor: pointer;
+    text-decoration: none;
+    transition: opacity var(--duration-base) var(--easing-standard);
+  }
+  [data-group='0'] { --star: var(--star-1); }
+  [data-group='1'] { --star: var(--star-2); }
+  [data-group='2'] { --star: var(--star-3); }
+  [data-group='3'] { --star: var(--star-4); }
+  [data-group='4'] { --star: var(--star-5); }
+  .hit {
+    fill: transparent;
+  }
+  .star path {
+    fill: var(--star);
+    transition: scale var(--duration-base) var(--easing-standard);
+  }
+  .star:hover path {
+    scale: 1.3;
+  }
+  .star[data-draft] path {
+    fill: var(--ground);
+    stroke: var(--star);
+    stroke-width: 2;
+  }
+  .star text {
+    fill: var(--on-ground);
+    text-anchor: middle;
+    unicode-bidi: plaintext;
+    paint-order: stroke;
+    stroke: var(--ground);
+    stroke-width: 4;
+  }
+  [data-current] text {
+    font-weight: var(--weight-bold);
+  }
+  .following .star:not(.on) {
+    opacity: 0.25;
+  }
+  .following .edge:not(.on) {
+    opacity: 0.2;
+  }
+</style>

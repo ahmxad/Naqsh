@@ -18,6 +18,7 @@ describe('site config', () => {
 describe('routes', () => {
   const samples: { [K in keyof typeof routes]: Parameters<(typeof routes)[K]> } = {
     home: [], articles: [], article: ['ابن-خلدون'], categories: [], category: [['history', 'islamic-world']],
+    connections: [], credits: [],
     likes: ['x'],
     rss: [], sitemap: [], robots: [], favicon: [], styleGuide: [],
   };

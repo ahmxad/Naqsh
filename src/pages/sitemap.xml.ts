@@ -14,6 +14,8 @@ export const GET: APIRoute = async () => {
     { url: routes.home() },
     { url: routes.articles() },
     { url: routes.categories() },
+    { url: routes.connections() },
+    { url: routes.credits() },
     ...posts.map((p) => ({ url: routes.article(p.slug), lastModified: p.updatedAt })),
     ...categories.map((c) => ({ url: routes.category(breadcrumb(categories, c.id).map((t) => t.slug)) })),
   ];

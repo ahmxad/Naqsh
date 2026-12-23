@@ -1,0 +1,181 @@
+---
+// The way in: the courtyard wall is a photograph with its doorway cut out. Scrolling scales it around the doorway,
+// so the reader walks through into the lit hall behind. CSS scroll timelines only, no JavaScript; browsers without
+// them, and readers who prefer reduced motion, get the two photographs one after the other.
+import { copy, site } from '../../config/site.config';
+import { gateStrips, places } from '../../config/places';
+import { routes } from '../../config/routes';
+import PlacePhoto from './PlacePhoto.astro';
+---
+<div class="gate">
+  <div class="stage">
+    <div class="hall"><PlacePhoto place={places.shirazLight} strip={{ image: gateStrips.hall, width: 480 }} sizes="max(100vw, 150vh)" widths={[1400, 2000]} background /></div>
+    <div class="wall"><PlacePhoto place={places.fezCourtyard} strip={{ image: gateStrips.wall, width: 600 }} sizes="max(104vw, 185vh)" widths={[1400, 2000]} eager label={false} /></div>
+    <section class="plaque" aria-labelledby="intro-title">
+      <h1 id="intro-title">{site.name}</h1>
+      <p>{site.description}</p>
+      <p class="ways">
+        <a class="button" href={routes.articles()}>{copy.enter}</a>
+        <a href={routes.connections()}>{copy.followThreads}</a>
+      </p>
+    </section>
+    <div class="welcome">
+      <p class="line">{copy.insideTitle}</p>
+      <p>{copy.insideText}</p>
+    </div>
+  </div>
+</div>
+
+<style>
+  .gate {
+    background: var(--ground-night);
+  }
+  .stage {
+    position: relative;
+    display: grid;
+    overflow: clip;
+    background: var(--ground-night);
+  }
+  .wall {
+    position: relative;
+    grid-row: 1;
+    block-size: calc(var(--screen) - var(--header-height));
+    overflow: clip;
+  }
+  .wall :global(.place) {
+    position: absolute;
+    inline-size: var(--gate-width);
+    block-size: var(--gate-height);
+    inset-inline-start: var(--gate-left);
+    inset-block-start: var(--gate-top);
+    transform-origin: var(--gate-origin);
+    overflow: visible;
+  }
+  /* The box is 4:3 like the photograph, so this only places the phone strip, whose centre is the doorway. */
+  .wall :global(img) {
+    object-fit: contain;
+    object-position: 50.8% 50%;
+  }
+  .hall {
+    grid-row: 2;
+    block-size: var(--screen);
+  }
+  .hall :global(.place) {
+    block-size: 100%;
+  }
+  /* Keep the windows in view when a phone crops the sides. */
+  .hall :global(img) {
+    object-position: 78% 50%;
+  }
+  .plaque,
+  .welcome {
+    z-index: var(--z-raised);
+    max-width: var(--plaque-width);
+    margin: var(--gutter);
+    padding: var(--space-5) var(--space-6);
+    background: var(--color-surface);
+    align-self: end;
+    justify-self: start;
+  }
+  .plaque {
+    grid-area: 1 / 1;
+    margin-block-end: calc(var(--header-height) + var(--gutter));
+  }
+  .welcome {
+    grid-area: 2 / 1;
+    background: var(--ground-night);
+    color: var(--on-ground);
+  }
+  .hall,
+  .wall {
+    grid-column: 1;
+    min-inline-size: 0;
+  }
+  h1 {
+    margin: 0 0 var(--space-3);
+    font-size: var(--text-display);
+    line-height: var(--leading-none);
+  }
+  .plaque p,
+  .welcome p {
+    margin: 0;
+  }
+  .plaque .ways {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-5);
+    margin-block-start: var(--space-4);
+    font-family: var(--font-ui);
+    font-size: var(--text-base);
+  }
+  .welcome .line {
+    margin-block-end: var(--space-2);
+    font-family: var(--font-heading);
+    font-size: var(--text-xl);
+    line-height: var(--leading-tight);
+  }
+
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .gate {
+        block-size: var(--gate-scroll);
+        view-timeline: --gate block;
+      }
+      .stage {
+        position: sticky;
+        inset-block-start: 0;
+        block-size: var(--screen);
+        grid-template-rows: var(--screen);
+      }
+      .hall,
+      .wall,
+      .welcome {
+        grid-area: 1 / 1;
+      }
+      .wall {
+        block-size: var(--screen);
+        pointer-events: none;
+      }
+      .hall,
+      .wall :global(.place),
+      .plaque,
+      .welcome {
+        animation-duration: auto;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: --gate;
+      }
+      .wall :global(.place) {
+        animation-name: walk-through;
+        animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4);
+        animation-range: contain 0% contain 80%;
+      }
+      .hall {
+        animation-name: approach;
+        animation-range: contain 0% contain 100%;
+      }
+      .plaque {
+        animation-name: leave;
+        animation-range: contain 4% contain 24%;
+      }
+      .welcome {
+        animation-name: arrive;
+        animation-range: contain 78% contain 94%;
+      }
+    }
+  }
+  @keyframes walk-through {
+    95% { opacity: 1; }
+    to { transform: scale(var(--gate-scale)); opacity: 0; visibility: hidden; }
+  }
+  @keyframes approach {
+    from { scale: 1.8; translate: -36% 0; }
+  }
+  @keyframes leave {
+    to { opacity: 0; visibility: hidden; }
+  }
+  @keyframes arrive {
+    from { opacity: 0; visibility: hidden; }
+  }
+</style>

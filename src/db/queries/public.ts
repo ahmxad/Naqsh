@@ -6,6 +6,7 @@ import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { alias, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../client';
 import { categorySubtree } from './category-subtree';
+import { graphRows } from './graph';
 import { categories, media, notes, postCategories, posts, relations, relationTypes, sources } from '../schema';
 
 const isPublished = eq(posts.status, 'published');
@@ -20,6 +21,9 @@ const postSummary = {
   publishedAt: posts.publishedAt,
   updatedAt: posts.updatedAt,
 };
+
+/** What a card shows: the summary and its cover, if any. */
+const postCard = { ...postSummary, coverPath: media.path, coverAlt: media.alt };
 
 const categoryFields = {
   id: categories.id,
@@ -37,7 +41,7 @@ interface Page {
 }
 
 export function listPublishedPosts(db: Db, { limit = -1, offset = 0 }: Page = {}) {
-  return db.select(postSummary).from(posts).where(isPublished).orderBy(desc(posts.publishedAt), desc(posts.id)).limit(limit).offset(offset);
+  return db.select(postCard).from(posts).leftJoin(media, eq(posts.coverMediaId, media.id)).where(isPublished).orderBy(desc(posts.publishedAt), desc(posts.id)).limit(limit).offset(offset);
 }
 
 /** A published post with its notes (and cited sources), categories and cover image, or null. */
@@ -76,8 +80,9 @@ export function listCategories(db: Db) {
 /** Published posts in a category and all of its descendants, newest first. */
 export function listPublishedPostsInCategory(db: Db, categoryId: number, { limit = -1, offset = 0 }: Page = {}) {
   return db
-    .selectDistinct(postSummary)
+    .selectDistinct(postCard)
     .from(posts)
+    .leftJoin(media, eq(posts.coverMediaId, media.id))
     .innerJoin(postCategories, eq(postCategories.postId, posts.id))
     .where(and(isPublished, sql`${postCategories.categoryId} in (${categorySubtree(categoryId)})`))
     .orderBy(desc(posts.publishedAt), desc(posts.id))
@@ -107,3 +112,6 @@ export async function listPublishedConnections(db: Db, postId: number) {
   ]);
   return [...outgoing, ...incoming];
 }
+
+/** Every published post and the connections between them, for the connection graph. */
+export const listPublishedGraph = (db: Db) => graphRows(db, { publishedOnly: true });

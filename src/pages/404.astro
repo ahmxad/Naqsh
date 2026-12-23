@@ -1,10 +1,20 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHead from '../components/public/PageHead.astro';
 import { copy } from '../config/site.config';
+import { places } from '../config/places';
 import { routes } from '../config/routes';
 ---
-<BaseLayout title={copy.notFoundTitle} noindex>
-  <h1>{copy.notFoundTitle}</h1>
-  <p>{copy.notFoundText}</p>
-  <p><a href={routes.home()}>{copy.latestArticles}</a> · <a href={routes.categories()}>{copy.categories}</a></p>
+<BaseLayout title={copy.notFoundTitle} noindex bleed>
+  <PageHead title={copy.notFoundTitle} intro={copy.notFoundText} place={places.kashanThreshold} ground="night">
+    <p class="ways"><a href={routes.articles()}>{copy.allArticles}</a><a href={routes.categories()}>{copy.categories}</a></p>
+  </PageHead>
 </BaseLayout>
+
+<style>
+  .ways {
+    display: flex;
+    gap: var(--space-5);
+    margin-block-start: var(--space-5);
+  }
+</style>

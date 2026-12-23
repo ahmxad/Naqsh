@@ -10,9 +10,8 @@ interface Props {
 
 const { media, coverStyle } = Astro.props;
 const image = await loadMediaImage(media.path);
-// Banner spans the content width; inset sits in the text column.
-// sizes can't read CSS variables: these mirror --page-max and --measure in tokens.css.
-const sizes = coverStyle === 'banner' ? '(min-width: 72rem) 72rem, 100vw' : '(min-width: 45rem) 68ch, 100vw';
+// Banner spans the window; inset is seen through an arch beside the title.
+const sizes = coverStyle === 'banner' ? '100vw' : '(min-width: 48rem) 32rem, 100vw';
 ---
 {image && (
   <figure class="cover" data-cover-style={coverStyle}>
@@ -23,15 +22,21 @@ const sizes = coverStyle === 'banner' ? '(min-width: 72rem) 72rem, 100vw' : '(mi
 
 <style>
   .cover {
-    margin: 0 0 var(--space-6);
+    margin: 0;
   }
   .cover :global(img) {
     display: block;
     width: 100%;
-    height: auto;
-    border-radius: var(--radius-md);
+    height: 100%;
+    object-fit: cover;
+  }
+  [data-cover-style='banner'] {
+    block-size: var(--photo-height);
   }
   [data-cover-style='inset'] {
-    max-width: var(--measure);
+    flex: 1 1 var(--sidebar-width);
+    max-inline-size: var(--plaque-width);
+    block-size: var(--photo-height);
+    clip-path: var(--arch);
   }
 </style>

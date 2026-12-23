@@ -1,0 +1,51 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PlacePhoto from '../../components/public/PlacePhoto.astro';
+import { copy } from '../../config/site.config';
+import { places } from '../../config/places';
+---
+<BaseLayout title={copy.credits} description={copy.creditsIntro}>
+  <h1>{copy.credits}</h1>
+  <p class="intro">{copy.creditsIntro}</p>
+  <ul>
+    {Object.values(places).map((p) => (
+      <li>
+        <PlacePhoto place={p} sizes="(min-width: 40rem) 20rem, 100vw" widths={[400, 800]} label={false} />
+        <h2>{p.name}</h2>
+        <p>{p.where}</p>
+        <p>Photo: <a href={p.source}><bdi>{p.photographer}</bdi></a>, <a href={p.licenseUrl}>{p.license}</a> ({p.changes})</p>
+      </li>
+    ))}
+  </ul>
+</BaseLayout>
+
+<style>
+  .intro {
+    max-width: var(--measure);
+  }
+  ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(var(--card-min), 100%), 1fr));
+    gap: var(--space-6) var(--space-5);
+    margin: var(--space-6) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  li > :global(.place) {
+    aspect-ratio: var(--ratio-photo);
+    margin-block-end: var(--space-3);
+    background: var(--ground-night);
+  }
+  h2 {
+    margin: 0;
+    font-size: var(--text-lg);
+  }
+  p {
+    margin: 0;
+  }
+  li p {
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+  }
+</style>

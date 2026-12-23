@@ -16,7 +16,7 @@ export const POST: APIRoute = async ({ request, url }) => {
   const denied = await requireAdmin(db, request);
   if (denied) return denied;
   const form = await request.formData();
-  const back = z.string().refine(isAdminPath).catch(adminRoutes.posts()).parse(form.get('back'));
+  const back = z.string().refine(isAdminPath).catch(adminRoutes.overview()).parse(form.get('back'));
   let notice: string;
   try {
     notice = await requestRebuild(db, env.DEPLOY_HOOK_URL);

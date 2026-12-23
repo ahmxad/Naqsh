@@ -14,7 +14,7 @@ const tabs = [
 ];
 ---
 <header class="post-header">
-  <p class="muted">{post.status === 'published' ? 'Published' : 'Draft'}{post.status === 'published' && <> · <a href={routes.article(post.slug)}>public page</a> (as last built)</>}</p>
+  <p class="muted"><span class="pill" data-status={post.status}>{post.status === 'published' ? 'Published' : 'Draft'}</span>{post.status === 'published' && <> · <a href={routes.article(post.slug)}>public page</a> (as last built)</>}</p>
   <h1 lang={post.lang} dir="auto">{post.title}</h1>
   <nav aria-label="Post">
     <ul>
@@ -30,14 +30,22 @@ const tabs = [
   ul {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-4);
+    gap: var(--space-5);
     margin: 0;
-    padding: 0 0 var(--space-2);
+    padding: 0;
     list-style: none;
     border-block-end: var(--border-width) solid var(--color-border);
   }
+  li a {
+    display: block;
+    padding-block: var(--space-2);
+    border-block-end: var(--border-width-accent) solid transparent;
+    font-size: var(--text-base);
+    text-decoration: none;
+  }
   [aria-current='page'] {
+    border-color: var(--color-accent);
+    color: var(--color-text);
     font-weight: var(--weight-semibold);
-    text-decoration-thickness: var(--border-width-accent);
   }
 </style>

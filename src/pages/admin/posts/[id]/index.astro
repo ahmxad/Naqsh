@@ -67,40 +67,29 @@ const isPublished = post.status === 'published';
 ---
 <AdminLayout title={`Edit: ${post.title}`} formError={result}>
   <PostTabs post={post} />
-  <form method="post" class="stack">
+  <form method="post" class="desk">
+    <div class="stack writing">
     <div>
       <label for="title">Title</label>
       <input id="title" name="title" required maxlength="300" value={text('title', post.title)} lang={lang} dir="auto" />
-    </div>
-    <div>
-      <label for="slug">Slug <span class="hint">Leave empty to generate it from the title.{isPublished && ' Changing it changes the public URL, and links to the old one will break.'}</span></label>
-      <input id="slug" name="slug" value={text('slug', post.slug)} lang={lang} dir="auto" />
     </div>
     <div>
       <label for="subtitle">Subtitle</label>
       <input id="subtitle" name="subtitle" value={text('subtitle', post.subtitle)} lang={lang} dir="auto" />
     </div>
     <div>
-      <label for="excerpt">Excerpt <span class="hint">Shown in lists, feeds and search results.</span></label>
-      <input id="excerpt" name="excerpt" value={text('excerpt', post.excerpt)} lang={lang} dir="auto" />
-    </div>
-    <div>
-      <label for="lang">Language</label>
-      <select id="lang" name="lang">
-        {POST_LANGS.map((l) => <option value={l} selected={l === lang}>{languageName(l)}</option>)}
-      </select>
-    </div>
-    <div>
       <label for="body">Body <span class="hint">Markdown. Cite notes with <code>[^key]</code>; mark passages with <code>&gt; [!fact]</code> or <code>&gt; [!interpretation]</code>; a YouTube link alone on a line becomes a video.</span></label>
       <textarea id="body" name="body" lang={lang} dir={textDirection(lang)}>{body}</textarea>
     </div>
     <NoteIntegrity postId={post.id} body={body} noteKeys={found.notes.map((n) => n.note.key)} />
+    </div>
+    <div class="stack settings">
+      <div class="card stack">
+      <h2>Publish</h2>
     <div>
       <label for="publishedOn">Publication date <span class="hint">UTC. {isPublished ? 'Required while published.' : 'Leave empty to use the day you publish.'}</span></label>
       <input id="publishedOn" name="publishedOn" type="date" value={text('publishedOn', post.publishedAt?.toISOString().slice(0, 10) ?? null)} />
     </div>
-    <CategoryCheckboxes categories={categories} checked={checked} />
-    <PresentationFields values={presentation} media={library.map((m) => m.media)} />
     <div class="row actions">
       <button name="intent" value="save" class="shrink">Save</button>
       {isPublished ? (
@@ -108,6 +97,27 @@ const isPublished = post.status === 'published';
       ) : (
         <button name="intent" value="publish" class="shrink secondary">Save and publish</button>
       )}
+    </div>
+      </div>
+      <div class="card stack">
+      <h2>Listing</h2>
+    <div>
+      <label for="excerpt">Excerpt <span class="hint">Shown in lists, feeds and search results.</span></label>
+      <input id="excerpt" name="excerpt" value={text('excerpt', post.excerpt)} lang={lang} dir="auto" />
+    </div>
+    <div>
+      <label for="slug">Slug <span class="hint">Leave empty to generate it from the title.{isPublished && ' Changing it changes the public URL, and links to the old one will break.'}</span></label>
+      <input id="slug" name="slug" value={text('slug', post.slug)} lang={lang} dir="auto" />
+    </div>
+    <div>
+      <label for="lang">Language</label>
+      <select id="lang" name="lang">
+        {POST_LANGS.map((l) => <option value={l} selected={l === lang}>{languageName(l)}</option>)}
+      </select>
+    </div>
+      </div>
+      <CategoryCheckboxes categories={categories} checked={checked} />
+      <PresentationFields values={presentation} media={library.map((m) => m.media)} />
     </div>
   </form>
 
@@ -121,8 +131,26 @@ const isPublished = post.status === 'published';
 </AdminLayout>
 
 <style>
-  .actions {
-    margin-block-start: var(--space-5);
+  .desk {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-5);
+  }
+  .writing {
+    flex: 3 1 calc(var(--content-min) * 0.75);
+    min-inline-size: 0;
+  }
+  .settings {
+    flex: 1 1 var(--sidebar-width);
+    min-inline-size: 0;
+  }
+  #title {
+    font-family: var(--font-heading);
+    font-size: var(--text-xl);
+  }
+  #body {
+    min-block-size: calc(var(--space-8) * 9);
   }
   details.confirm {
     margin-block-start: var(--space-7);

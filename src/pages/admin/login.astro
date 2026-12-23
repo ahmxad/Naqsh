@@ -2,6 +2,7 @@
 import { env } from 'cloudflare:workers';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { adminRoutes } from '../../config/routes';
+import { places } from '../../config/places';
 import { createDb } from '../../db/client';
 import { action, handlePost } from '../../server/forms';
 import { logIn, loginSchema } from '../../server/login';
@@ -12,12 +13,15 @@ export const prerender = false;
 const result = await handlePost(Astro.request, Astro.url, {
   login: action(loginSchema, 'Signed in.', async (input) => {
     setSessionCookie(Astro.cookies, await logIn(createDb(env.DB), env, Astro.request, input));
-    return adminRoutes.posts();
+    return adminRoutes.overview();
   }),
 });
 if (result instanceof Response) return result;
 ---
 <AdminLayout title="Sign in" formError={result} signedIn={false}>
+  <div class="threshold">
+  <img src={places.marrakechDoor.image.src} width={places.marrakechDoor.image.width} height={places.marrakechDoor.image.height} alt="" />
+  <div>
   <h1>Sign in</h1>
   <form method="post" class="stack">
     <div>
@@ -28,10 +32,28 @@ if (result instanceof Response) return result;
     <noscript><p>Signing in needs JavaScript, for the check that you are human.</p></noscript>
     <button name="intent" value="login">Sign in</button>
   </form>
+  </div>
+  </div>
   <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 </AdminLayout>
 
 <style>
+  .threshold {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-7);
+  }
+  .threshold > div {
+    flex: 0 1 var(--sidebar-width);
+  }
+  img {
+    inline-size: min(100%, calc(var(--sidebar-width) * 1.3));
+    aspect-ratio: var(--ratio-door);
+    object-fit: cover;
+    clip-path: var(--arch);
+  }
   form {
     max-width: var(--sidebar-width);
   }

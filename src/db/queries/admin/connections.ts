@@ -9,6 +9,7 @@ import { posts, relations, relationTypes } from '../../schema';
 import type { NewRelationType } from '../../types';
 import { DomainError } from '../../../domain/errors';
 import { normalizePair } from '../../../domain/connections';
+import { graphRows } from '../graph';
 import { assertSlug, onConstraint, type ConstraintRule } from './shared';
 
 /** A new connection kind is a row, not a migration. Symmetric kinds must use the same label both ways. */
@@ -87,3 +88,6 @@ export async function listConnections(db: Db, postId: number) {
   ]);
   return [...outgoing.map((c) => ({ ...c, direction: 'outgoing' as const })), ...incoming.map((c) => ({ ...c, direction: 'incoming' as const }))];
 }
+
+/** The whole connection graph, drafts included. */
+export const listGraph = (db: Db) => graphRows(db, { publishedOnly: false });

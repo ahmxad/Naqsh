@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createMigratedDb } from '../../helpers/d1';
 import type { Db } from '../../../src/db/client';
-import { getSiteStatus, markContentChanged } from '../../../src/db/queries/admin/site';
+import { countContent, getSiteStatus, listUnfinished, markContentChanged } from '../../../src/db/queries/admin/site';
 import { requestRebuild } from '../../../src/server/rebuild';
 
 let db: Db;
@@ -39,5 +39,18 @@ describe('rebuild status', () => {
     await expect(requestRebuild(db, undefined)).rejects.toMatchObject({ code: 'rebuild_unavailable' });
     await expect(requestRebuild(db, 'https://hooks.example/deploy', hook(500).fetchFn)).rejects.toMatchObject({ code: 'rebuild_unavailable' });
     expect((await getSiteStatus(db)).pending).toBe(true);
+  });
+});
+
+describe('overview', () => {
+  it('counts content and names what each post still lacks', async () => {
+    const seeded = await createMigratedDb({ seed: true });
+    try {
+      expect(await countContent(seeded.db)).toEqual({ posts: 5, drafts: 1, connections: 4, sources: 6, categories: 8, images: 1 });
+      const missing = Object.fromEntries((await listUnfinished(seeded.db)).map((p) => [p.id, p.missing]));
+      expect(missing).toMatchObject({ 1: ['cover image'], 5: ['connection'] });
+    } finally {
+      await seeded.dispose();
+    }
   });
 });

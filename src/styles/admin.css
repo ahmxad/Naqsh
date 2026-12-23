@@ -6,8 +6,33 @@
   line-height: var(--leading-snug);
 }
 
-.admin h1 { font-size: var(--text-xl); }
-.admin h2 { font-size: var(--text-lg); margin-block-start: var(--space-6); }
+.admin h1 { font-size: var(--text-2xl); }
+.admin h2 { font-size: var(--text-xl); margin-block-start: var(--space-6); }
+/* A sheet of paper on the desk: groups related fields or facts. */
+.admin .card,
+.admin fieldset {
+  padding: var(--space-5);
+  border: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
+}
+.admin .card > h2:first-child {
+  margin-block-start: 0;
+  font-size: var(--text-lg);
+}
+
+.admin .pill {
+  display: inline-block;
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-interpretation);
+  border-radius: var(--radius-pill);
+  color: var(--color-interpretation);
+  text-transform: capitalize;
+}
+.admin .pill[data-status='published'] {
+  border-color: var(--color-fact);
+  color: var(--color-fact);
+}
+
 .admin h3 { font-size: var(--text-base); }
 
 .admin :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
@@ -43,9 +68,17 @@
 
 .admin fieldset {
   margin: 0;
-  padding: var(--space-4);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
+  min-inline-size: 0;
+}
+.admin legend {
+  float: inline-start;
+  inline-size: 100%;
+  font-family: var(--font-heading);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-regular);
+}
+.admin legend + * {
+  clear: both;
 }
 
 /* Vertical rhythm for form fields. */
@@ -118,6 +151,14 @@
   background: var(--color-surface);
   color: var(--color-accent-hover);
 }
+.admin button.quiet {
+  padding: var(--space-1) 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font-weight: var(--weight-regular);
+  text-decoration: underline;
+}
 /* Destructive actions use the interpretation (ochre) colour and always sit behind a confirmation step. */
 .admin button.danger {
   background: transparent;
@@ -129,12 +170,26 @@
   width: 100%;
   border-collapse: collapse;
 }
+.admin caption {
+  text-align: start;
+  margin-block-end: var(--space-2);
+}
 .admin th,
 .admin td {
-  padding: var(--space-2);
+  padding: var(--space-3);
   border-block-end: var(--border-width) solid var(--color-border);
   text-align: start;
   vertical-align: top;
+}
+.admin table {
+  background: var(--color-surface);
+}
+.admin th {
+  background: var(--ground-tile);
+  color: var(--on-ground);
+}
+.admin tbody tr:hover {
+  background: var(--color-selection);
 }
 
 .admin .notice,

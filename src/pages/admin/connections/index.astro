@@ -1,0 +1,53 @@
+---
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import ConnectionGraph from '../../../components/shared/ConnectionGraph.astro';
+import { adminRoutes } from '../../../config/routes';
+import { createDb } from '../../../db/client';
+import { listCategories } from '../../../db/queries/public';
+import { listGraph } from '../../../db/queries/admin/connections';
+import { rootIndex } from '../../../domain/graph';
+import { requireAdmin } from '../../../server/session';
+
+export const prerender = false;
+
+const db = createDb(env.DB);
+const denied = await requireAdmin(db, Astro.request);
+if (denied) return denied;
+const [graph, categories] = await Promise.all([listGraph(db), listCategories(db)]);
+const groups = rootIndex(categories, graph.filed);
+const byId = new Map(graph.nodes.map((n) => [n.id, n]));
+---
+<AdminLayout title="Connections">
+  <h1>Connections</h1>
+  <p class="muted">Every post and the ties between them. Hollow stars are drafts, which readers never see. To add a connection, open a post.</p>
+  {graph.nodes.length === 0 ? (
+    <p class="muted">No posts yet.</p>
+  ) : (
+    <div class="map" data-ground="lapis">
+      <ConnectionGraph nodes={graph.nodes.map((n) => ({ ...n, href: adminRoutes.postConnections(n.id), group: groups.get(n.id), draft: n.status === 'draft' }))} edges={graph.edges} />
+    </div>
+    <table>
+      <caption class="muted">Each post with its number of connections. Open one to connect it.</caption>
+      <thead><tr><th scope="col">Post</th><th scope="col">Status</th><th scope="col">Connected to</th></tr></thead>
+      <tbody>
+        {graph.nodes.map((n) => (
+          <tr>
+            <td><a href={adminRoutes.postConnections(n.id)} lang={n.lang} dir="auto">{n.title}</a></td>
+            <td><span class="pill" data-status={n.status}>{n.status}</span></td>
+            <td>
+              {graph.edges.filter((e) => e.from === n.id || e.to === n.id).map((e) => <div><bdi>{byId.get(e.from === n.id ? e.to : e.from)!.title}</bdi></div>)}
+              {!graph.edges.some((e) => e.from === n.id || e.to === n.id) && <span class="muted">nothing yet</span>}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )}
+</AdminLayout>
+
+<style>
+  .map {
+    margin-block-end: var(--space-5);
+  }
+</style>

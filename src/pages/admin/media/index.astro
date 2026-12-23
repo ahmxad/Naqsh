@@ -39,7 +39,7 @@ const sentAlt = typeof result?.values.alt === 'string' && result.values.intent =
     {!target && (
       <p class="form-error">Uploads are not configured. Create a fine-grained GitHub token for this repository only (Contents: read and write) and add it to <code>.dev.vars</code> as <code>GITHUB_MEDIA_TOKEN</code>; see the README.</p>
     )}
-    <form method="post" enctype="multipart/form-data" class="stack">
+    <form method="post" enctype="multipart/form-data" class="stack card">
       <div>
         <label for="file">Image <span class="hint">JPEG, PNG, WebP or AVIF, up to {MAX_UPLOAD_BYTES / 1024 / 1024} MB. Use the largest size you have; smaller copies are made at build.</span></label>
         <input id="file" name="file" type="file" accept="image/jpeg,image/png,image/webp,image/avif" required />
@@ -57,7 +57,7 @@ const sentAlt = typeof result?.values.alt === 'string' && result.values.intent =
     {library.length === 0 && <p class="muted">No images yet.</p>}
     <ul class="grid">
       {library.map(({ media, coverUses, image }) => (
-        <li>
+        <li class="card">
           {image ? (
             <Image src={image} alt="" width={320} />
           ) : (
@@ -96,7 +96,9 @@ const sentAlt = typeof result?.values.alt === 'string' && result.values.intent =
     list-style: none;
   }
   .grid :global(img) {
-    border-radius: var(--radius-sm);
+    inline-size: 100%;
+    aspect-ratio: var(--ratio-photo);
+    object-fit: cover;
   }
   .path {
     overflow-wrap: anywhere;

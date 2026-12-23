@@ -48,6 +48,12 @@ test('create → cite → categorize → connect → publish → visible on the 
   await expect(notice(page)).toHaveText('Connected.');
   await expect(page.getByRole('link', { name: 'Samarkand on the Silk Roads' })).toBeVisible();
 
+  // The overview counts it and says what the draft still is; the map ties the two posts together.
+  await page.goto(adminRoutes.overview());
+  await expect(page.getByRole('region', { name: 'Continue writing' }).getByRole('link', { name: title })).toBeVisible();
+  await page.goto(adminRoutes.connections());
+  await expect(page.getByRole('row', { name: new RegExp(title) }).first()).toContainText('Samarkand on the Silk Roads');
+
   // Still a draft: not listed publicly. (Not requested directly: astro dev caches getStaticPaths, so a 404 here would stick.)
   await page.goto(routes.articles());
   await expect(page.getByRole('link', { name: title })).toHaveCount(0);
@@ -111,6 +117,8 @@ test('the dashboard is keyboard operable', async ({ page }) => {
 });
 
 const adminPages = [
+  adminRoutes.overview(),
+  adminRoutes.connections(),
   adminRoutes.posts(),
   adminRoutes.newPost(),
   adminRoutes.post(1),

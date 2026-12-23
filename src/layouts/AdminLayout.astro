@@ -5,7 +5,8 @@ import { site } from '../config/site.config';
 import { adminRoutes, routes } from '../config/routes';
 import { NOTICE_PARAM, type FormError } from '../server/forms';
 import { createDb } from '../db/client';
-import { getSiteStatus } from '../db/queries/admin/site';
+import { countContent, getSiteStatus } from '../db/queries/admin/site';
+import Wordmark from '../components/shared/Wordmark.astro';
 import '../styles/tokens.css';
 import '../styles/global.css';
 import '../styles/admin.css';
@@ -22,15 +23,27 @@ const { title, formError, signedIn = true } = Astro.props;
 // Not on the sign-in page: anyone can link to it with a notice of their own wording.
 const notice = signedIn ? Astro.url.searchParams.get(NOTICE_PARAM) : null;
 const current = Astro.url.pathname;
-const status = signedIn ? await getSiteStatus(createDb(env.DB)) : null;
-const sections = [
-  { label: 'Posts', href: adminRoutes.posts() },
-  { label: 'Sources', href: adminRoutes.sources() },
-  { label: 'Categories', href: adminRoutes.categories() },
-  { label: 'Media', href: adminRoutes.media() },
+const db = createDb(env.DB);
+const [status, counts] = signedIn ? await Promise.all([getSiteStatus(db), countContent(db)]) : [null, null];
+const groups = counts && [
+  { label: 'Desk', items: [{ label: 'Overview', href: adminRoutes.overview() }] },
+  {
+    label: 'Write',
+    items: [
+      { label: 'Posts', href: adminRoutes.posts(), count: counts.posts },
+      { label: 'Connections', href: adminRoutes.connections(), count: counts.connections },
+    ],
+  },
+  {
+    label: 'Library',
+    items: [
+      { label: 'Sources', href: adminRoutes.sources(), count: counts.sources },
+      { label: 'Categories', href: adminRoutes.categories(), count: counts.categories },
+      { label: 'Media', href: adminRoutes.media(), count: counts.images },
+    ],
+  },
 ];
-// Posts owns every /admin/posts/… page; the others match their own prefix.
-const isCurrent = (href: string) => (href === adminRoutes.posts() ? current === href || current.startsWith('/admin/posts/') : current.startsWith(href));
+const isCurrent = (href: string) => (href === adminRoutes.overview() ? current === href : current.startsWith(href));
 ---
 <!doctype html>
 <html lang="en" dir="ltr">
@@ -42,91 +55,148 @@ const isCurrent = (href: string) => (href === adminRoutes.posts() ? current === 
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href={routes.favicon()} type="image/svg+xml" />
     <Font cssVariable="--font-source-serif" />
+    <Font cssVariable="--font-marcellus" />
     <Font cssVariable="--font-naskh" />
   </head>
   <body class="admin">
     <a class="skip-link" href="#main">{site.skipLinkLabel}</a>
-    <header class="admin-header">
-      <a class="brand" href={adminRoutes.posts()}>{site.name} admin</a>
-      {status && (
-        <nav aria-label="Admin">
-          <ul>
-            {sections.map((s) => <li><a href={s.href} aria-current={isCurrent(s.href) ? 'page' : undefined}>{s.label}</a></li>)}
-          </ul>
-        </nav>
-        <form method="post" action={adminRoutes.rebuild()} class="actions">
-          <input type="hidden" name="back" value={current} />
-          <span class="status" data-pending={status.pending}>{status.pending ? 'Changes not yet on the public site' : 'Public site is up to date'}</span>
-          <button class="secondary">Rebuild site</button>
-        </form>
+    <div class="shell">
+      {groups && status && (
+        <header class="side" data-ground="tile">
+          <a class="brand" href={adminRoutes.overview()}><Wordmark /><span>{site.name} admin</span></a>
+          <a class="button" href={adminRoutes.newPost()}>New post</a>
+          <nav aria-label="Admin">
+            {groups.map((g) => (
+              <div>
+                <p class="group">{g.label}</p>
+                <ul>
+                  {g.items.map((s) => (
+                    <li><a href={s.href} aria-current={isCurrent(s.href) ? 'page' : undefined}>{s.label}{'count' in s && <span class="count"> {s.count}</span>}</a></li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </nav>
+          <div class="site">
+            <p class="group">Public site</p>
+            <p class="status" data-pending={status.pending}>{status.pending ? 'Changes not yet on the public site' : 'Public site is up to date'}</p>
+            <form method="post" action={adminRoutes.rebuild()}>
+              <input type="hidden" name="back" value={current} />
+              <button class="secondary">Rebuild site</button>
+            </form>
+            <a href={routes.home()}>View site</a>
+          </div>
+          <form method="post" action={adminRoutes.logout()} class="leave">
+            <button class="quiet">Sign out</button>
+            <button class="quiet" name="everywhere">Sign out everywhere</button>
+          </form>
+        </header>
       )}
-      <a href={routes.home()}>View site</a>
-      {status && (
-        <form method="post" action={adminRoutes.logout()} class="actions">
-          <button class="secondary">Sign out</button>
-          <button class="secondary" name="everywhere">Sign out everywhere</button>
-        </form>
-      )}
-    </header>
-    <main id="main" tabindex="-1">
-      {notice && <p class="notice" role="status">{notice}</p>}
-      {formError && <p class="form-error" role="alert">{formError.error}</p>}
-      <slot />
-    </main>
+      <main id="main" tabindex="-1">
+        {notice && <p class="notice" role="status">{notice}</p>}
+        {formError && <p class="form-error" role="alert">{formError.error}</p>}
+        <slot />
+      </main>
+    </div>
   </body>
 </html>
 
 <style>
-  .admin-header {
+  .shell {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3) var(--space-5);
-    padding: var(--space-3) var(--gutter);
-    border-block-end: var(--border-width) solid var(--color-border);
-    background: var(--color-surface);
+    align-items: flex-start;
+    flex: 1;
+  }
+  .side {
+    flex: 1 1 var(--nav-width);
+    display: flex;
+    flex-flow: column;
+    gap: var(--space-5);
+    position: var(--wide-sticky);
+    inset-block-start: 0;
+    block-size: var(--wide-height);
+    padding: var(--space-5);
+    overflow-y: auto;
   }
   .brand {
-    font-weight: var(--weight-bold);
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
     color: var(--color-text);
+    font-family: var(--font-heading);
+    font-size: var(--text-lg);
     text-decoration: none;
   }
-  ul {
+  .brand :global(svg) {
+    color: var(--gold);
+  }
+  .button {
+    text-align: center;
+  }
+  nav {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-4);
+    gap: var(--space-4) var(--space-5);
+  }
+  nav > div {
+    flex: 1 1 var(--door-min);
+  }
+  .group {
+    margin: 0 0 var(--space-1);
+    color: var(--color-text-muted);
+  }
+  ul {
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  nav {
-    flex: 1;
-  }
-  [aria-current='page'] {
-    font-weight: var(--weight-semibold);
-    text-decoration-thickness: var(--border-width-accent);
-  }
-  .actions {
+  li a {
     display: flex;
-    flex-wrap: wrap;
+    justify-content: space-between;
+    padding: var(--space-2) var(--space-3);
+    margin-inline: calc(var(--space-3) * -1);
+    color: var(--color-text);
+    font-size: var(--text-base);
+    text-decoration: none;
+  }
+  li a:hover {
+    background: var(--color-surface);
+  }
+  li a[aria-current='page'] {
+    background: var(--gold);
+    color: var(--color-on-accent);
+    font-weight: var(--weight-semibold);
+  }
+  .count {
+    font-variant-numeric: tabular-nums;
+  }
+  .site {
+    display: flex;
+    flex-flow: row wrap;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-3) var(--space-4);
+    margin-block-start: auto;
   }
-  .actions button {
-    padding: var(--space-1) var(--space-3);
-  }
-  .status {
-    color: var(--color-text-muted);
+  .site p {
+    flex: 1 0 100%;
+    margin: 0;
   }
   .status[data-pending='true'] {
-    color: var(--color-interpretation);
+    color: var(--gold);
     font-weight: var(--weight-semibold);
   }
+  .leave {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    padding-block-start: var(--space-4);
+    border-block-start: var(--border-width) solid var(--color-border);
+  }
   main {
-    width: 100%;
-    max-width: var(--page-max);
-    margin-inline: auto;
-    padding: var(--space-6) var(--gutter);
+    flex: 999 1 var(--content-min);
+    min-inline-size: 0;
+    padding: var(--space-6) var(--gutter) var(--space-8);
   }
   main:focus {
     outline: none;

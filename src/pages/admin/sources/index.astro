@@ -40,9 +40,10 @@ const formValues = result?.values ?? editing ?? {};
   <h1>Sources</h1>
   <p class="muted">The library every note cites from. A source that is still cited can't be deleted.</p>
 
-  <section aria-labelledby="source-form-heading">
+  <div class="shelf">
+  <section class="entry" aria-labelledby="source-form-heading">
     <h2 id="source-form-heading">{editing ? `Edit: ${editing.title}` : 'Add a source'}</h2>
-    <form method="post" class="stack">
+    <form method="post" class="stack card">
       {editing && <input type="hidden" name="sourceId" value={editing.id} />}
       <SourceFields values={formValues} />
       <div class="row">
@@ -52,7 +53,7 @@ const formValues = result?.values ?? editing ?? {};
     </form>
   </section>
 
-  <section aria-labelledby="library-heading">
+  <section class="library" aria-labelledby="library-heading">
     <h2 id="library-heading">Library ({library.length})</h2>
     <table>
       <thead>
@@ -81,4 +82,22 @@ const formValues = result?.values ?? editing ?? {};
       </tbody>
     </table>
   </section>
+  </div>
 </AdminLayout>
+
+<style>
+  .shelf {
+    display: flex;
+    flex-flow: row-reverse wrap;
+    align-items: flex-start;
+    gap: var(--space-5);
+  }
+  .entry {
+    flex: 1 1 var(--sidebar-width);
+    min-inline-size: 0;
+  }
+  .library {
+    flex: 2 1 calc(var(--content-min) * 0.75);
+    min-inline-size: 0;
+  }
+</style>

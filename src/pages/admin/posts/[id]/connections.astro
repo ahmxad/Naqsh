@@ -2,13 +2,14 @@
 import { env } from 'cloudflare:workers';
 import { z } from 'zod';
 import AdminLayout from '../../../../layouts/AdminLayout.astro';
+import ConnectionGraph from '../../../../components/shared/ConnectionGraph.astro';
 import PostTabs from '../../../../components/admin/PostTabs.astro';
 import { adminRoutes } from '../../../../config/routes';
 import { createDb } from '../../../../db/client';
 import { getPost, listPosts } from '../../../../db/queries/admin/posts';
 import { changeRelationType, connectPosts, disconnectPosts, listConnections, listRelationTypes } from '../../../../db/queries/admin/connections';
 import { DomainError } from '../../../../domain/errors';
-import { action, handlePost, id } from '../../../../server/forms';
+import { action, handlePost, id, NOTICE_PARAM } from '../../../../server/forms';
 import { changeTypeSchema, connectSchema, disconnectSchema } from '../../../../server/schemas/connections';
 import { requireAdmin } from '../../../../server/session';
 
@@ -28,8 +29,9 @@ const own = (relationId: number) => {
   if (!connections.some((c) => c.relationId === relationId)) throw new DomainError('not_found', 'That connection does not belong to this post.');
   return relationId;
 };
+const CONNECTED = 'Connected.';
 const result = await handlePost(Astro.request, Astro.url, {
-  connect: action(connectSchema, 'Connected.', async ({ toPostId, typeId, note }) => void (await connectPosts(db, { fromPostId: post.id, toPostId, typeId, note }))),
+  connect: action(connectSchema, CONNECTED, async ({ toPostId, typeId, note }) => void (await connectPosts(db, { fromPostId: post.id, toPostId, typeId, note }))),
   changeType: action(changeTypeSchema, 'Connection kind changed.', async ({ relationId, typeId }) => void (await changeRelationType(db, own(relationId), typeId))),
   disconnect: action(disconnectSchema, 'Disconnected.', ({ relationId }) => disconnectPosts(db, own(relationId))),
 });
@@ -38,10 +40,17 @@ if (result) Astro.response.status = 422;
 
 const q = z.string().trim().max(200).catch('').parse(Astro.url.searchParams.get('q') ?? '');
 const [types, matches] = await Promise.all([listRelationTypes(db), q ? listPosts(db, { q }) : Promise.resolve([])]);
+// Right after connecting, the newest thread draws itself in.
+const fresh = Astro.url.searchParams.get(NOTICE_PARAM) === CONNECTED ? Math.max(...connections.map((c) => c.relationId)) : undefined;
+const neighbours = [...new Map(connections.map((c) => [c.post.id, c.post])).values()];
+const stars = [post, ...neighbours].map((p) => ({ id: p.id, title: p.title, lang: p.lang, href: adminRoutes.postConnections(p.id), group: p.id, draft: p.status === 'draft' }));
+const threads = connections.map((c) => ({ id: c.relationId, from: post.id, to: c.post.id, label: c.label }));
 const candidates = matches.filter((p) => p.id !== post.id);
 ---
 <AdminLayout title={`Connections: ${post.title}`} formError={result}>
   <PostTabs post={post} />
+
+  <div class="map" data-ground="lapis"><ConnectionGraph nodes={stars} edges={threads} current={post.id} fresh={fresh} size="panel" /></div>
 
   <section aria-labelledby="current-heading">
     <h2 id="current-heading">Connections ({connections.length})</h2>
@@ -51,9 +60,9 @@ const candidates = matches.filter((p) => p.id !== post.id);
       {connections.map((c) => (
         <li>
           <p>
-            <a href={adminRoutes.post(c.post.id)} lang={c.post.lang} dir="auto">{c.post.title}</a>
+            <a href={adminRoutes.post(c.post.id)} lang={c.post.lang}><bdi>{c.post.title}</bdi></a>
             {c.post.status === 'draft' && <span class="muted"> (draft)</span>}
-            is this post's <strong>{c.label}</strong>
+            {' '}is this post's <strong>{c.label}</strong>
             {c.direction === 'incoming' && <span class="muted"> · added from the other post</span>}
           </p>
           {c.note && <p class="muted">{c.note}</p>}

@@ -1,5 +1,7 @@
 ---
 import { COVER_STYLES, POST_ACCENTS, POST_LAYOUTS, POST_THEMES } from '../../db/schema';
+import { Image } from 'astro:assets';
+import { loadMediaImage } from '../../server/media-files';
 import type { Media, Post } from '../../db/types';
 
 interface Props {
@@ -8,6 +10,7 @@ interface Props {
 }
 
 const { values, media } = Astro.props;
+const covers = await Promise.all(media.map(async (m) => ({ ...m, image: await loadMediaImage(m.path) })));
 const labels: Record<string, string> = {
   standard: 'Standard — connections beside the text',
   centered: 'Centered — one column, connections below',
@@ -31,12 +34,14 @@ const groups = [
 ---
 <fieldset class="stack">
   <legend>Cover and presentation</legend>
-  <div>
-    <label for="coverMediaId">Cover image <span class="hint">Add images on the Media page.</span></label>
-    <select id="coverMediaId" name="coverMediaId">
-      <option value="">No cover</option>
-      {media.map((m) => <option value={m.id} selected={m.id === values.coverMediaId}>{m.alt}</option>)}
-    </select>
+  <div role="radiogroup" aria-labelledby="cover-label">
+    <p id="cover-label" class="cover-label">Cover image <span class="hint">Add images on the Media page.</span></p>
+    <div class="covers">
+      <label class="check"><input type="radio" name="coverMediaId" value="" checked={values.coverMediaId === null} /> No cover</label>
+      {covers.map((m) => (
+        <label class="check"><input type="radio" name="coverMediaId" value={m.id} checked={m.id === values.coverMediaId} />{m.image && <Image src={m.image} alt="" width={160} />}<span>{m.alt}</span></label>
+      ))}
+    </div>
   </div>
   <div class="row">
     {groups.map((g) => (
@@ -69,6 +74,24 @@ const groups = [
 </script>
 
 <style>
+  .cover-label {
+    margin-block-end: var(--space-2);
+    font-weight: var(--weight-semibold);
+  }
+  .covers {
+    display: grid;
+    gap: var(--space-2);
+    max-block-size: var(--graph-panel);
+    overflow-y: auto;
+  }
+  .covers :global(img) {
+    inline-size: var(--thumb);
+    block-size: var(--thumb);
+    object-fit: cover;
+  }
+  .covers span {
+    flex: 1;
+  }
   .sample-frame {
     margin: 0;
   }

@@ -46,7 +46,7 @@ const sentFor = (noteId: number | null) => (result && (Number(result.values.note
 
   <section aria-labelledby="add-note-heading">
     <h2 id="add-note-heading">Add a note</h2>
-    <form method="post" class="stack">
+    <form method="post" class="stack card">
       <NoteFields idPrefix="new-note" values={sentFor(null) ?? { key: missing[0] ?? '' }} sources={library} suggestedKeys={missing} lang={post.lang} />
       <button name="intent" value="create">Add note</button>
     </form>

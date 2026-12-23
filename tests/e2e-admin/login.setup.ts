@@ -11,6 +11,6 @@ test('sign in', async ({ page }) => {
   await page.getByLabel('Password').fill(TEST_PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('status')).toHaveText('Signed in.');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Posts');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
   await page.context().storageState({ path: ADMIN_STATE });
 });

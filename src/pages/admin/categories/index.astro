@@ -37,7 +37,7 @@ const sentText = (name: string) => (result && sent.intent === 'create' && typeof
 
   <section aria-labelledby="new-heading">
     <h2 id="new-heading">New category</h2>
-    <form method="post" class="stack">
+    <form method="post" class="stack card">
       <div class="row">
         <div><label for="new-name">Name</label><input id="new-name" name="name" required maxlength="200" value={sentText('name')} dir="auto" /></div>
         <div><label for="new-slug">Slug <span class="hint">Empty: from the name.</span></label><input id="new-slug" name="slug" value={sentText('slug')} dir="auto" /></div>

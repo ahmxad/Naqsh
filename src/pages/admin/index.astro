@@ -1,91 +1,155 @@
 ---
+// The desk: what exists, what is in progress and what still needs something.
 import { env } from 'cloudflare:workers';
-import { z } from 'zod';
 import AdminLayout from '../../layouts/AdminLayout.astro';
+import ConnectionGraph from '../../components/shared/ConnectionGraph.astro';
 import { adminRoutes } from '../../config/routes';
+import { places } from '../../config/places';
 import { createDb } from '../../db/client';
-import { POST_STATUSES } from '../../db/schema';
 import { listCategories } from '../../db/queries/public';
-import { listPosts } from '../../db/queries/admin/posts';
-import { flattenTree } from '../../domain/category-tree';
+import { listGraph } from '../../db/queries/admin/connections';
+import { countContent, listUnfinished } from '../../db/queries/admin/site';
+import { rootIndex } from '../../domain/graph';
 import { requireAdmin } from '../../server/session';
 
 export const prerender = false;
 
-// Filters come from the query string; anything invalid is ignored rather than failing the page.
-const filters = z
-  .object({
-    status: z.enum(POST_STATUSES).optional().catch(undefined),
-    category: z.coerce.number().int().positive().optional().catch(undefined),
-    q: z.string().trim().max(200).optional().catch(undefined),
-  })
-  .parse(Object.fromEntries(Astro.url.searchParams));
-
 const db = createDb(env.DB);
 const denied = await requireAdmin(db, Astro.request);
 if (denied) return denied;
-const [posts, categories] = await Promise.all([
-  listPosts(db, { status: filters.status, categoryId: filters.category, q: filters.q || undefined }),
-  listCategories(db),
-]);
+const [counts, posts, graph, categories] = await Promise.all([countContent(db), listUnfinished(db), listGraph(db), listCategories(db)]);
+const groups = rootIndex(categories, graph.filed);
+const SHOWN = 5;
+const drafts = posts.filter((p) => p.status === 'draft').slice(0, SHOWN);
+const lacking = posts.filter((p) => p.status === 'published' && p.missing.length > 0);
+const tiles = [
+  { label: 'Published', count: counts.posts - counts.drafts, href: `${adminRoutes.posts()}?status=published` },
+  { label: 'Drafts', count: counts.drafts, href: `${adminRoutes.posts()}?status=draft` },
+  { label: 'Connections', count: counts.connections, href: adminRoutes.connections() },
+  { label: 'Sources', count: counts.sources, href: adminRoutes.sources() },
+  { label: 'Categories', count: counts.categories, href: adminRoutes.categories() },
+  { label: 'Images', count: counts.images, href: adminRoutes.media() },
+];
 const dateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' });
 ---
-<AdminLayout title="Posts">
-  <div class="row">
-    <h1>Posts</h1>
-    <a class="button shrink" href={adminRoutes.newPost()}>New post</a>
+<AdminLayout title="Overview">
+  <div class="welcome" data-ground="brick">
+    <div>
+      <h1>Overview</h1>
+      <p>{counts.posts === 0 ? 'Nothing written yet. Start with a category or a first post.' : 'Pick up where you left off.'}</p>
+    </div>
+    <img src={places.kashanOculus.image.src} width={places.kashanOculus.image.width} height={places.kashanOculus.image.height} alt="" />
   </div>
 
-  <form method="get" class="row filters" aria-label="Filter posts">
-    <div>
-      <label for="q">Title contains</label>
-      <input id="q" name="q" type="search" value={filters.q ?? ''} />
-    </div>
-    <div>
-      <label for="status">Status</label>
-      <select id="status" name="status">
-        <option value="">Any</option>
-        {POST_STATUSES.map((s) => <option value={s} selected={s === filters.status}>{s}</option>)}
-      </select>
-    </div>
-    <div>
-      <label for="category">Category <span class="hint">includes subcategories</span></label>
-      <select id="category" name="category">
-        <option value="">Any</option>
-        {flattenTree(categories).map((c) => <option value={c.id} selected={c.id === filters.category}>{'— '.repeat(c.depth)}{c.name}</option>)}
-      </select>
-    </div>
-    <button class="shrink secondary">Filter</button>
-  </form>
+  <ul class="tiles" aria-label="What is in the archive">
+    {tiles.map((t) => <li><a href={t.href}><span class="number">{t.count}</span> {t.label}</a></li>)}
+  </ul>
 
-  {posts.length === 0 ? (
-    <p class="muted">No posts match.</p>
-  ) : (
-    <table>
-      <caption class="muted">{posts.length} {posts.length === 1 ? 'post' : 'posts'}</caption>
-      <thead>
-        <tr><th scope="col">Title</th><th scope="col">Status</th><th scope="col">Published</th><th scope="col">Last edited</th></tr>
-      </thead>
-      <tbody>
-        {posts.map((p) => (
-          <tr>
-            <td><a href={adminRoutes.post(p.id)} lang={p.lang} dir="auto">{p.title}</a></td>
-            <td>{p.status}</td>
-            <td>{p.publishedAt ? dateFormat.format(p.publishedAt) : '—'}</td>
-            <td>{dateFormat.format(p.updatedAt)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+  <div class="desk">
+    <section class="card" aria-labelledby="drafts-heading">
+      <h2 id="drafts-heading">Continue writing</h2>
+      {drafts.length === 0 && <p class="muted">No drafts waiting.</p>}
+      <ul class="lines">
+        {drafts.map((p) => <li><a href={adminRoutes.post(p.id)} lang={p.lang} dir="auto">{p.title}</a><span class="muted">edited {dateFormat.format(p.updatedAt)}</span></li>)}
+      </ul>
+    </section>
+    <section class="card" aria-labelledby="lacking-heading">
+      <h2 id="lacking-heading">Published, but missing something</h2>
+      {lacking.length === 0 && <p class="muted">Every published post has an excerpt, a cover, a category and a connection.</p>}
+      <ul class="lines">
+        {lacking.slice(0, SHOWN).map((p) => <li><a href={adminRoutes.post(p.id)} lang={p.lang} dir="auto">{p.title}</a><span class="muted">no {p.missing.join(', no ')}</span></li>)}
+      </ul>
+      {lacking.length > SHOWN && <p class="muted">and {lacking.length - SHOWN} more</p>}
+    </section>
+  </div>
+
+  {graph.nodes.length > 0 && (
+    <section class="map" data-ground="lapis" aria-labelledby="map-heading">
+      <h2 id="map-heading">How your posts connect</h2>
+      <p>Hollow stars are drafts. <a href={adminRoutes.connections()}>See every connection</a></p>
+      <ConnectionGraph nodes={graph.nodes.map((n) => ({ ...n, href: adminRoutes.postConnections(n.id), group: groups.get(n.id), draft: n.status === 'draft' }))} edges={graph.edges} />
+    </section>
   )}
 </AdminLayout>
 
 <style>
-  .filters {
-    margin-block: var(--space-5);
+  .welcome {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-5);
+    padding-inline: var(--space-6);
+    overflow: hidden;
   }
-  caption {
-    text-align: start;
+  .welcome > div {
+    padding-block: var(--space-6);
+  }
+  .welcome h1 {
     margin-block-end: var(--space-2);
+    font-size: var(--text-2xl);
+  }
+  .welcome p {
+    margin: 0;
+    font-size: var(--text-base);
+  }
+  .welcome img {
+    align-self: end;
+    inline-size: var(--door-min);
+    block-size: calc(var(--space-8) * 2);
+    object-fit: cover;
+    clip-path: var(--arch);
+  }
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(calc(var(--thumb) * 2), 1fr));
+    gap: var(--border-width);
+    margin: 0 0 var(--space-5);
+    padding: 0;
+    list-style: none;
+    background: var(--color-border);
+    border: var(--border-width) solid var(--color-border);
+  }
+  .tiles a {
+    display: block;
+    padding: var(--space-4);
+    background: var(--color-surface);
+    color: var(--color-text);
+    text-decoration: none;
+  }
+  .tiles a:hover {
+    background: var(--color-selection);
+  }
+  .number {
+    display: block;
+    font-family: var(--font-heading);
+    font-size: var(--text-2xl);
+    line-height: var(--leading-tight);
+  }
+  .desk {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(var(--card-min), 100%), 1fr));
+    gap: var(--space-5);
+  }
+  .lines {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .lines li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 var(--space-4);
+    padding-block: var(--space-2);
+    border-block-start: var(--border-width) solid var(--color-border);
+  }
+  .map {
+    margin-block-start: var(--space-5);
+    padding: var(--space-5);
+  }
+  .map h2 {
+    margin-block: 0 var(--space-1);
+  }
+  .map p {
+    margin: 0;
   }
 </style>

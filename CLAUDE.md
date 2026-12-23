@@ -59,6 +59,7 @@ Open decisions (owner to confirm, see PLAN.md §"Decisions needed"): admin auth 
 │  │  ├─ site.config.ts    # site name, tagline, copy, social links, default meta
 │  │  ├─ routes.ts         # every URL/path builder in the app
 │  │  ├─ navigation.ts     # nav items (labels reference routes.ts)
+│  │  ├─ places.ts         # photographs of real places + credits (shown on /credits/)
 │  │  └─ features.ts       # feature flags (created with the first real flag)
 │  ├─ styles/
 │  │  ├─ tokens.css        # SINGLE SOURCE OF TRUTH for visual values
@@ -100,6 +101,7 @@ Rules:
 | To change… | Edit only… |
 |---|---|
 | Database ids, Turnstile site key, Worker bindings | `cloudflare.config.ts` |
+| Site photographs and their licence credits | `src/config/places.ts` (files in `src/assets/places/`) |
 | Color, font, size, spacing, radius, shadow, z-index, breakpoint, motion duration/easing | `src/styles/tokens.css` |
 | Site name, tagline, footer text, default SEO, social links | `src/config/site.config.ts` |
 | Any URL or path | `src/config/routes.ts` |
@@ -112,6 +114,8 @@ Enforcement:
 - Components use `var(--token)` — never raw hex, px spacing, ms durations, or font names. (A lint/grep check is added in Phase 2.)
 - Links are built with `routes.ts` helpers — never string-concatenated paths.
 - Per-post presentation overrides (accent color, layout, cover style) are **data** stored on the post and applied as CSS custom properties that override tokens; allowed values are an enum in `schema.ts`.
+- Rooms: a band with its own solid colour sets `data-ground` (tokens.css), which re-points the text and accent tokens for everything inside. No gradients. The only width breakpoint is at the end of tokens.css and switches `--wide-*` tokens.
+- Every photograph must be free-licensed (CC0, CC BY, CC BY-SA, public domain), self-hosted and credited in `places.ts`.
 - Do not build a giant config object. Each file owns one domain; don't add indirection layers on top of them.
 
 ## 6. Coding conventions
@@ -143,7 +147,7 @@ Performance budgets (public pages, mobile, Lighthouse):
 - Performance ≥ 95, Accessibility = 100, Best Practices ≥ 95, SEO ≥ 95.
 - JavaScript shipped on an article page: ≤ 15 KB gzipped total (like button + connection previews).
 - LCP < 2.0 s, CLS < 0.05 on throttled 4G.
-- Fonts: ≤ 2 families, self-hosted subset `woff2` via Astro's Fonts API, `font-display: swap` with metric-matched fallbacks; no preload unless Lighthouse shows a need (it did for the upright Source Serif faces: CLS on systems without Georgia).
+- Fonts: ≤ 3 families (Source Serif 4 for text, Marcellus for headings, Noto Naskh Arabic for Arabic), self-hosted subset `woff2` via Astro's Fonts API, `font-display: swap` with metric-matched fallbacks; no preload unless Lighthouse shows a need (it did for the upright Source Serif faces: CLS on systems without Georgia; Marcellus latin is preloaded for the same reason).
 - Images: responsive `srcset`, modern formats, explicit width/height, lazy below the fold.
 
 Accessibility (WCAG 2.2 AA):

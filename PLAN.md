@@ -437,6 +437,18 @@ Items moved out of a finished phase appear unticked in the phase that now owns t
 - **Acceptance:** all budgets met; zero axe violations; `npm audit` no high/critical; restore-from-export tested.
 - **Commits:** `test(e2e): add reader and admin journeys`, `fix(security): …` (as needed), `perf(...)`, `docs(security): document security model`, `chore(ops): add d1 export script`.
 
+### Redesign — "a house you walk through" (owner request, 2026-12-23)
+- [ ] **Redesign complete** (visual baselines regenerated in CI, owner has seen it live)
+- **Idea:** the site is a building. The home page is a gate you walk through; each section is a room with its own solid colour and a photograph of a real place.
+- **Notes:**
+  - Photographs: 12 from Wikimedia Commons (CC BY / CC BY-SA), in `src/assets/places/`, credited on `/credits/`. $0, no external requests.
+  - Gate: the Fez courtyard photograph has its doorway cut out (WebP with alpha) and is scaled around it by a CSS scroll timeline; no JavaScript. Without scroll timelines or with reduced motion the two photographs are stacked.
+  - Connection graph (`ConnectionGraph.astro`, `src/domain/graph.ts`): own force layout, no library. Drawn as static SVG at build, then animated, draggable and highlighted by a small script. It is `aria-hidden`; each page that uses it also lists the connections as text. Used on the home page, `/connections/`, articles and the dashboard. O(n²), fine to about 300 articles.
+  - Dashboard: sidebar with counts, Overview at `/admin/` (posts moved to `/admin/posts/`), two-column editor, `/admin/connections/`.
+  - Third font family (Marcellus, OFL, 15 KB) for headings.
+  - **Open: home page LCP is over budget.** 2.4 s on simulated slow 4G against 2.0 s (performance score 98); 2.1–2.2 s without the 92 KB Arabic font, which loads only when an Arabic title is listed. The two gate photographs are the cost. Every other measured page is under 2.0 s. The nightly Lighthouse job stays red on `/` until the owner accepts a higher limit there or the gate gets lighter.
+  - Image variants are encoded at build. A cold build is slower than before; turn on Workers Builds' build cache if minutes ever matter.
+
 ### Phase 9 — Deployment to Cloudflare Workers
 - [ ] **Phase 9 complete**
 - **Objectives:** live site at `*.workers.dev` (custom domain optional, only if free/owned).
